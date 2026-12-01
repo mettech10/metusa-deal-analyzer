@@ -48,7 +48,8 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (
-    request.nextUrl.pathname.startsWith('/analyse') &&
+    (request.nextUrl.pathname.startsWith('/analyse') ||
+      request.nextUrl.pathname.startsWith('/settings')) &&
     !user
   ) {
     const url = request.nextUrl.clone()

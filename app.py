@@ -1484,11 +1484,21 @@ CORS(app, resources={
     r"/epc-lookup":                      {"origins": _allowed_origins},
     r"/download-pdf":                    {"origins": _allowed_origins},
     r"/api/*":                           {"origins": _allowed_origins},
+    r"/mcp": {
+        "origins": _allowed_origins,
+        "allow_headers": [
+            "Content-Type", "Authorization", "X-API-Key",
+            "MCP-Protocol-Version", "Mcp-Session-Id", "Last-Event-ID",
+        ],
+        "methods": ["GET", "POST", "DELETE", "OPTIONS"],
+    },
     r"/v1/*": {
         "origins": _allowed_origins,
         "allow_headers": [
             "Content-Type",
             "Authorization",
+            "X-API-Key",
+            "MCP-Protocol-Version",
             "Idempotency-Key",
             "X-User-Id",
             "X-Cron-Secret",
@@ -10673,6 +10683,15 @@ def gdv_calculate():
 # Screener → Analyser handoff (POST /v1/deals) + shared property spine.
 from deals_api import register_deals_routes
 register_deals_routes(app, limiter)
+
+# Agent API: MCP server at /mcp + REST/OpenAPI at /v1/agent/* so AI agents
+# (Claude, ChatGPT, Cursor, LangChain…) can use Metalyzi with an API key.
+# See docs/agent-api.md. Registered last so it can reach every view above.
+from agent_api import register_agent_api
+register_agent_api(app, limiter, deps={
+    'calculate_stamp_duty': lambda *a, **kw: calculate_stamp_duty(*a, **kw),
+    'check_subscription': lambda email: check_subscription(email),
+})
 
 
 if __name__ == '__main__':
