@@ -5,6 +5,7 @@ No live HTTP: postcodes.io and planning.data.gov.uk are stubbed.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,16 @@ from licensing.models import DISCLAIMER_VERSION, SCHEME_STALE_AFTER_DAYS_COVERED
 from licensing.schemes import _flag_for_scheme, load_priority_schemes, match_schemes, schemes_meta
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# Curated seed was checked 2026-09-28 (see the section below). Priority rows
+# go stale after 30 days, and the Islington ward start is 2026-11-23, so these
+# tests pin the clock instead of following the wall date.
+SEED_CHECKED_AT = datetime(2026, 9, 28, tzinfo=timezone.utc)
+
+
+def _freeze_licensing_clock(monkeypatch, when=SEED_CHECKED_AT):
+    monkeypatch.setattr("licensing.models.utcnow", lambda: when)
+    monkeypatch.setattr("licensing.schemes.utcnow", lambda: when)
 
 M14_POSTCODES_IO = {
     "status": 200,
@@ -358,7 +369,8 @@ def test_wales_la_code_never_matches_seed():
 
 # ── Full engine (stubbed I/O) ───────────────────────────────────────────────
 
-def test_engine_manchester_hmo_flags_include_hooks_and_freshness():
+def test_engine_manchester_hmo_flags_include_hooks_and_freshness(monkeypatch):
+    _freeze_licensing_clock(monkeypatch)
     result = run_licensing_check(
         {"postcode": "M14 6LT", "occupants": 5, "households": 2, "intended_use": "hmo"},
         geo_fetcher=_geo_stub(M14_POSTCODES_IO),
@@ -572,7 +584,8 @@ def test_engine_unverified_legacy_list_never_a_deal_killer():
     assert district["sources"][0]["name"].startswith("Legacy in-repo")
 
 
-def test_engine_liverpool_citywide_selective_fee_hook():
+def test_engine_liverpool_citywide_selective_fee_hook(monkeypatch):
+    _freeze_licensing_clock(monkeypatch)
     result = run_licensing_check(
         {"postcode": "L1 8JQ", "occupants": 3, "households": 2, "intended_use": "btl"},
         geo_fetcher=_geo_stub(L1_POSTCODES_IO),
@@ -721,7 +734,8 @@ def test_havering_ward_names_normalise_punctuation():
     assert _scheme_flags_for("E09000016", "Havering", ward="St Edward's")["selective_licence"].applies == "yes"
 
 
-def test_islington_ward_joining_later_says_when():
+def test_islington_ward_joining_later_says_when(monkeypatch):
+    _freeze_licensing_clock(monkeypatch)
     flags = _scheme_flags_for("E09000019", "Islington", ward="Barnsbury")
     assert flags["selective_licence"].applies == "yes"
     assert "joins the scheme on 2026-11-23" in flags["selective_licence"].summary
