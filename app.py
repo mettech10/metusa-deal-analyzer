@@ -10681,6 +10681,35 @@ try:
 except Exception as _advisor_exc:
     print(f"[WARN] advisor routes not registered: {_advisor_exc}")
 
+# Unified engine, comps, memory, marketplace and feedback. Additive.
+# Engine routes stay up unless ENGINE_V1_ENABLED=false. Marketplace stays
+# dark unless MARKETPLACE_ENABLED=true.
+try:
+    from engine.api import register_engine
+    register_engine(app, limiter)
+except Exception as _engine_exc:
+    print(f"[WARN] engine routes not registered: {_engine_exc}")
+try:
+    from finder.api import register_comps
+    register_comps(app, limiter)
+except Exception as _comps_exc:
+    print(f"[WARN] comps routes not registered: {_comps_exc}")
+try:
+    from memory.api import register_memory
+    register_memory(app, limiter)
+except Exception as _memory_exc:
+    print(f"[WARN] memory routes not registered: {_memory_exc}")
+try:
+    from marketplace.api import register_marketplace
+    register_marketplace(app, limiter)
+except Exception as _market_exc:
+    print(f"[WARN] marketplace routes not registered: {_market_exc}")
+try:
+    from feedback.api import register_feedback
+    register_feedback(app, limiter)
+except Exception as _feedback_exc:
+    print(f"[WARN] feedback routes not registered: {_feedback_exc}")
+
 
 if __name__ == '__main__':
     # Security: Don't run with debug in production
