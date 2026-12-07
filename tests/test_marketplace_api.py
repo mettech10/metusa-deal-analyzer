@@ -1,4 +1,4 @@
-"""Marketplace flag, gates, and the absence of portal photos."""
+"""Marketplace flag, gates, and the listing photo URL on a card."""
 
 from __future__ import annotations
 
@@ -15,17 +15,16 @@ from marketplace.api import reset_publish_candidates, seed_publish_candidates  #
 from marketplace.store import reset_marketplace_store  # noqa: E402
 
 USER = {"id": "11111111-1111-1111-1111-111111111111", "email": "a@metalyzi.co.uk"}
-_PHOTO = ("photo", "image_url", "thumbnail", "picture", "portal")
+_GALLERY = ("photos", "thumbnail", "picture", "portal", "images", "floorplans")
 
 
 def _walk(node, path=""):
+    """The card may carry one image.url. It must not carry a gallery."""
     if isinstance(node, dict):
         for key, value in node.items():
             lowered = key.lower()
-            if lowered != "image" and any(marker in lowered for marker in _PHOTO):
-                raise AssertionError(f"photo field {path}.{key}")
-            if isinstance(value, str) and value.startswith("http") and "image" in lowered:
-                raise AssertionError(value)
+            if lowered in _GALLERY or lowered.endswith("photos"):
+                raise AssertionError(f"gallery field {path}.{key}")
             _walk(value, f"{path}.{key}")
     elif isinstance(node, list):
         for item in node:
@@ -95,7 +94,7 @@ def test_flag_off_is_404(client):
     assert response.get_json()["error"]["code"] == "feature_disabled"
 
 
-def test_gates_and_publish_drop_photos(client, monkeypatch):
+def test_gates_and_publish_keep_the_main_photo_url(client, monkeypatch):
     held = decide_gate(
         {"score": 40, "bmv_pct": 5, "comp_confidence": "low", "flags": [{"severity": "deal_killer"}], "strategy": "hmo"},
         source_type="finder", article4_active=True, licensing="required and unknown",
@@ -115,12 +114,12 @@ def test_gates_and_publish_drop_photos(client, monkeypatch):
     assert result["considered"] == 1
     row = result["rows"][0]
     assert row["status"] == "live"
+    assert row["image_url"] == "https://portal.example/photo.jpg"
+    assert row["image_source"] == "listing"
     assert row["image_kind"] == "streetview"
     assert row["area_label"] == "Manchester M14"
-    blob = json.dumps(row)
-    assert "portal.example" not in blob
-    assert "image_url" not in row
     assert "photos" not in row
+    assert "portal.example/2.jpg" not in json.dumps(row)
 
     monkeypatch.setenv("MARKETPLACE_ENABLED", "true")
     monkeypatch.setenv("INTERNAL_CRON_SECRET", "cron-secret")
@@ -134,18 +133,79 @@ def test_gates_and_publish_drop_photos(client, monkeypatch):
     assert listed.status_code == 200
     payload = listed.get_json()
     assert payload["disclaimer"]["status"] == "pending_legal"
-    assert payload["deals"][0]["image"] == {"kind": "streetview", "lat": 53.45, "lng": -2.22}
+    assert payload["deals"][0]["image"] == {
+        "source": "listing",
+        "kind": "listing",
+        "url": "https://portal.example/photo.jpg",
+        "lat": 53.45,
+        "lng": -2.22,
+    }
     _walk(payload)
-    assert "portal.example" not in json.dumps(payload)
+    assert "portal.example/2.jpg" not in json.dumps(payload)
+
+
+def test_image_fallback_and_rejected_urls():
+    from finder.pipeline import listing_image_url
+
+    assert listing_image_url({"image_url": "javascript:alert(1)", "photos": ["https://cdn.example/a.jpg"]}) == "https://cdn.example/a.jpg"
+    assert listing_image_url({"images": [{"srcUrl": "https://cdn.example/b.jpg"}]}) == "https://cdn.example/b.jpg"
+    assert listing_image_url({"image_url": "not-a-url"}) is None
+
+    coords = _listing(id="listing-coords")
+    for key in ("image_url", "photos"):
+        coords.pop(key, None)
+    coords["comps"] = _comps()
+    street = run_publish([coords], [], widen=False)["rows"][0]
+    assert street["image_source"] == "streetview"
+    assert street["image_url"] is None
+    assert street["image_kind"] == "streetview"
 
 
 def test_placeholder_without_coordinates_and_expired_when_listing_goes():
     listing = _listing(lat=None, lng=None, id="listing-2")
     listing.pop("image_url", None)
+    listing.pop("photos", None)
     listing["comps"] = _comps()
     first = run_publish([listing], [], widen=False)
     assert first["rows"][0]["image_kind"] == "placeholder"
+    assert first["rows"][0]["image_source"] == "placeholder"
+    assert first["rows"][0]["image_url"] is None
     stored = {**first["rows"][0], "id": "deal-2", "source_ref": "listing-2", "status": "live", "first_seen": "2026-01-01T00:00:00+00:00"}
     second = run_publish([], [stored], widen=False)
     assert second["expired"] == 1
     assert "deal-2" in second["expiredIds"]
+    kept = run_publish([], [stored], widen=False, expire_missing=False)
+    assert kept["expired"] == 0
+
+
+def test_empty_publish_does_not_expire_live_rows(client, monkeypatch):
+    from marketplace.store import get_marketplace_store
+
+    monkeypatch.setenv("MARKETPLACE_ENABLED", "true")
+    monkeypatch.setenv("INTERNAL_CRON_SECRET", "cron-secret")
+    store = get_marketplace_store()
+    store.upsert({
+        "id": "deal-keep",
+        "source_type": "finder",
+        "source_ref": "gone-listing",
+        "strategy": "btl",
+        "area_label": "Manchester M14",
+        "postcode_district": "M14",
+        "asking_price": 100000,
+        "score": 70,
+        "score_label": "Fair",
+        "badge": "Fair",
+        "summary": "Kept",
+        "status": "live",
+        "image_kind": "placeholder",
+        "image_source": "placeholder",
+        "methodology_version": "2026.12-v1",
+        "first_seen": "2026-01-01T00:00:00+00:00",
+    })
+    response = client.post("/v1/internal/marketplace/publish", headers={"X-Cron-Secret": "cron-secret"})
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["considered"] == 0
+    assert body["expired"] == 0
+    assert body["expirySkipped"] is True
+    assert store.get_live("deal-keep") is not None

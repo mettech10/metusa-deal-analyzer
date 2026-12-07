@@ -1,6 +1,43 @@
-"""Marketplace card shape. The image is a kind plus coordinates, never a photo URL."""
+"""Marketplace card shape.
+
+``image.source`` is listing, then streetview, then placeholder. ``image.url``
+is the listing's own photo URL when the source is listing. The API does not
+re-host the file.
+"""
 
 from __future__ import annotations
+
+
+def _http_url(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if text.startswith("https://") or text.startswith("http://"):
+        return text[:2000]
+    return None
+
+
+def image_from_row(row: dict) -> dict:
+    """Resolve the card image. A stored URL wins over coordinates."""
+    url = _http_url(row.get("image_url"))
+    lat = row.get("lat")
+    lng = row.get("lng")
+    has_coords = lat is not None and lng is not None
+    if url:
+        source = "listing"
+    elif has_coords:
+        source = "streetview"
+        url = None
+    else:
+        source = "placeholder"
+        url = None
+    return {
+        "source": source,
+        "kind": source,
+        "url": url,
+        "lat": lat,
+        "lng": lng,
+    }
 
 
 def card_from_row(row: dict) -> dict:
@@ -23,11 +60,7 @@ def card_from_row(row: dict) -> dict:
         "compConfidence": row.get("comp_confidence"),
         "summary": row.get("summary"),
         "flags": row.get("flags") or [],
-        "image": {
-            "kind": row.get("image_kind") or "placeholder",
-            "lat": row.get("lat"),
-            "lng": row.get("lng"),
-        },
+        "image": image_from_row(row),
         "firstSeen": row.get("first_seen"),
         "methodologyVersion": row.get("methodology_version"),
     }

@@ -1,3 +1,8 @@
+# DEPRECATED — kept for rollback only. Do not delete until the Railway
+# service in docs/deploy-railway.md has replaced this Render service.
+# New deploys belong on Railway (railway.json and railway/cron-*.json).
+# Render's free web service is suspended; these definitions are the
+# previous production shape, including the onrender.com cron target.
 services:
   # Python Flask backend (AI analysis, scraping, Land Registry, transport APIs)
   - type: web
