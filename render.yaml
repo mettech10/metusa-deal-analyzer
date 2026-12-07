@@ -54,11 +54,28 @@ services:
         sync: false
       - key: BREVO_REPLY_TO_EMAIL
         sync: false
+      # Shared secret for /v1/internal/*. Unset fails closed (503).
+      - key: INTERNAL_CRON_SECRET
+        sync: false
+      # Pure deal maths. On by default; set false to hide /v1/engine/*.
+      - key: ENGINE_V1_ENABLED
+        value: "true"
+      # Marketplace read and publish routes. Off until legal sign-off.
+      - key: MARKETPLACE_ENABLED
+        value: "false"
+      - key: MARKETPLACE_DISCLAIMER_STATUS
+        value: "pending_legal"
+      - key: MARKETPLACE_DISCLAIMER_TEXT
+        sync: false
+      # Sold-comp search may widen 400m → 800m → 1600m when fewer than 6 comps.
+      - key: COMPS_WIDEN_RADIUS
+        value: "false"
 
   # Monthly benchmark refresh — pulls fresh Land Registry sold prices
   # and VOA rental data, recomputes yield/cashflow/growth medians, and
-  # upserts into postcode_benchmarks. Hits /admin/api/update-benchmarks
-  # with the shared X-Cron-Secret. The actual pipeline lives in
+  # upserts into postcode_benchmarks. Hits /api/benchmarks/update
+  # with the shared X-Cron-Secret the route checks against
+  # BENCHMARK_CRON_SECRET. The pipeline lives in
   # scripts/update_benchmarks.py and is invoked by the endpoint.
   - type: cron
     name: benchmark-monthly-refresh
@@ -69,7 +86,7 @@ services:
     startCommand: |
       python -c "
       import os, sys, requests
-      url = os.environ['BACKEND_URL'].rstrip('/') + '/admin/api/update-benchmarks?source=all'
+      url = os.environ['BACKEND_URL'].rstrip('/') + '/api/benchmarks/update?source=all'
       secret = os.environ['BENCHMARK_CRON_SECRET']
       r = requests.post(url, headers={'X-Cron-Secret': secret}, timeout=1800)
       print(r.status_code, r.text[:500])
