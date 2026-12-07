@@ -121,7 +121,16 @@ def register_marketplace(app, limiter=None) -> None:
             return auth
         store = get_marketplace_store()
         existing = store.all_rows() + list(_existing_extra)
-        result = run_publish(_candidates, existing, now=datetime.now(timezone.utc), widen=comps_widen_radius())
+        seeded = list(_candidates)
+        # An empty in-process seed is not "every listing has gone". Expiry
+        # runs only when this process was given candidates to publish.
+        result = run_publish(
+            seeded,
+            existing,
+            now=datetime.now(timezone.utc),
+            widen=comps_widen_radius(),
+            expire_missing=bool(seeded),
+        )
         for row in result["rows"]:
             store.upsert(row)
         for deal_id in result["expiredIds"]:
@@ -137,5 +146,6 @@ def register_marketplace(app, limiter=None) -> None:
             "published": result["published"],
             "held": result["held"],
             "expired": result["expired"],
+            "expirySkipped": not bool(seeded),
             "methodologyVersion": result["methodologyVersion"],
         }), 200

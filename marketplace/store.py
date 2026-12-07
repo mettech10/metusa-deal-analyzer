@@ -12,6 +12,8 @@ import requests
 _lock = threading.Lock()
 _store: "MemoryMarketplaceStore | None" = None
 
+# image_url and image_source stay. Galleries, thumbnails and portal blobs do not.
+_KEEP_FIELDS = {"image_url", "image_source", "image_kind"}
 _PHOTO_MARKERS = ("photo", "image_url", "images", "thumbnail", "picture", "portal")
 
 
@@ -35,12 +37,19 @@ def strip_photo_fields(row: dict) -> dict:
     clean = {}
     for key, value in row.items():
         lowered = key.lower()
+        if lowered in _KEEP_FIELDS:
+            clean[key] = value
+            continue
         if any(marker in lowered for marker in _PHOTO_MARKERS):
             continue
         if lowered == "image":
             image = value if isinstance(value, dict) else {}
+            url = image.get("url") if isinstance(image.get("url"), str) else row.get("image_url")
+            source = image.get("source") or image.get("kind") or row.get("image_source") or row.get("image_kind") or "placeholder"
             clean["image"] = {
-                "kind": image.get("kind") or row.get("image_kind") or "placeholder",
+                "source": source,
+                "kind": source,
+                "url": url,
                 "lat": image.get("lat", row.get("lat")),
                 "lng": image.get("lng", row.get("lng")),
             }

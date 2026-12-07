@@ -1,7 +1,8 @@
 """Publish screened listings into marketplace_deals.
 
 The function is pure apart from the stores it is given. Summaries are a
-one-line template. No model call. Listing photos are never read.
+one-line template. No model call. The card stores the listing's main photo
+URL only; the bytes are not downloaded or re-hosted.
 """
 
 from __future__ import annotations
@@ -63,8 +64,45 @@ def one_line_summary(strategy: str, district: str, bedrooms: int | None, cash_ro
     return " · ".join(parts)
 
 
+def listing_image_url(listing: dict) -> str | None:
+    """First http(s) photo URL on the listing. Galleries are not copied."""
+
+    def one(value):
+        if isinstance(value, str):
+            text = value.strip()
+            if text.startswith("https://") or text.startswith("http://"):
+                return text[:2000]
+            return None
+        if isinstance(value, dict):
+            for key in ("url", "srcUrl", "src", "image_url", "imageUrl"):
+                found = one(value.get(key))
+                if found:
+                    return found
+        return None
+
+    for key in (
+        "image_url", "imageUrl", "main_image", "mainImage", "heroImage",
+        "thumbnailUrl", "thumbnail", "photo",
+    ):
+        found = one(listing.get(key))
+        if found:
+            return found
+    for key in ("images", "image_urls", "imageUrls", "photos"):
+        raw = listing.get(key)
+        if isinstance(raw, list):
+            for item in raw:
+                found = one(item)
+                if found:
+                    return found
+        else:
+            found = one(raw)
+            if found:
+                return found
+    return None
+
+
 def _form_from_listing(listing: dict) -> dict:
-    """Allowlisted fields only. Image columns on the listing are ignored."""
+    """Allowlisted deal fields. The photo URL is read separately."""
     strategy = _STRATEGY.get(str(listing.get("strategy") or listing.get("investment_type") or "btl").lower(), "btl")
     engine_kind = {"brrrr": "brr", "sa": "r2sa"}.get(strategy, strategy)
     rent = listing.get("monthly_rent") or listing.get("monthlyRent") or listing.get("rent_pcm") or 0
@@ -116,12 +154,14 @@ def _as_datetime(value):
     return None
 
 
-def run_publish(candidates: list[dict], existing: list[dict], *, now: datetime | None = None, widen: bool = False, comp_sets: dict | None = None) -> dict:
+def run_publish(candidates: list[dict], existing: list[dict], *, now: datetime | None = None, widen: bool = False, comp_sets: dict | None = None, expire_missing: bool = True) -> dict:
     """Screen candidates and return marketplace rows, memory rows and counts.
 
     ``candidates`` are already the active listings (status active, seen within
-    14 days). ``existing`` are current marketplace rows. Nothing here stores
-    a portal photo.
+    14 days). ``existing`` are current marketplace rows. Each row keeps one
+    main photo URL (``image_url``) and ``image_source`` of listing, streetview
+    or placeholder. ``expire_missing`` is false when the caller has no
+    candidate source, so an empty list does not retire the live board.
     """
     now = now or datetime.now(timezone.utc)
     comp_sets = comp_sets or {}
@@ -165,6 +205,13 @@ def run_publish(candidates: list[dict], existing: list[dict], *, now: datetime |
         flags = result["flags"]
         lat = listing.get("lat")
         lng = listing.get("lng")
+        image_url = listing_image_url(listing)
+        if image_url:
+            image_source = "listing"
+        elif lat is not None and lng is not None:
+            image_source = "streetview"
+        else:
+            image_source = "placeholder"
         image_kind = "streetview" if lat is not None and lng is not None else "placeholder"
         summary = one_line_summary(
             strategy, district, form.get("bedrooms"),
@@ -194,6 +241,8 @@ def run_publish(candidates: list[dict], existing: list[dict], *, now: datetime |
             "summary": summary,
             "gates": {"checks": result["checks"]},
             "flags": flags,
+            "image_url": image_url,
+            "image_source": image_source,
             "image_kind": image_kind,
             "methodology_version": METHODOLOGY_VERSION,
         }
@@ -243,14 +292,15 @@ def run_publish(candidates: list[dict], existing: list[dict], *, now: datetime |
     expired = 0
     expired_ids = []
     cutoff = now - timedelta(days=30)
-    for row in existing:
-        ref = str(row.get("source_ref") or "")
-        seen = _as_datetime(row.get("first_seen"))
-        gone = ref not in active_refs
-        old = seen is not None and seen < cutoff and gone
-        if row.get("status") == "live" and (gone or old):
-            expired += 1
-            expired_ids.append(row.get("id"))
+    if expire_missing:
+        for row in existing:
+            ref = str(row.get("source_ref") or "")
+            seen = _as_datetime(row.get("first_seen"))
+            gone = ref not in active_refs
+            old = seen is not None and seen < cutoff and gone
+            if row.get("status") == "live" and (gone or old):
+                expired += 1
+                expired_ids.append(row.get("id"))
     log = {
         "agent": "MarketplacePublish",
         "status": "ok",

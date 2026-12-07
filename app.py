@@ -5629,7 +5629,15 @@ def pdf_upload():
         return jsonify({'success': False, 'message': 'Error processing PDF'}), 500
 
 
+@app.route('/health')
+@limiter.exempt
+def health_live():
+    """Public liveness probe for Railway. No auth and no database call."""
+    return jsonify({'status': 'ok'})
+
+
 @app.route('/api/health')
+@limiter.exempt
 def health_check():
     """Health check endpoint — kept public for uptime monitoring, returns minimal info only."""
     return jsonify({'status': 'ok'})
