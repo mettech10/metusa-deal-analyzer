@@ -137,6 +137,7 @@ def build_turn_message(
     memory: dict | None,
     flags: list[dict],
     missing: list[str],
+    memory_context: dict | None = None,
 ) -> str:
     """User-role content: memory, engine numbers, flags, then the question."""
     memory_public = _public_memory(memory)
@@ -179,10 +180,23 @@ def build_turn_message(
     else:
         flag_lines = "None from the stored figures. Still say when evidence is missing."
 
+    context_lines = []
+    context = memory_context or {}
+    platform = [row for row in (context.get("platform") or []) if row.get("summary")]
+    deal_notes = [row for row in (context.get("deal") or []) if row.get("summary")]
+    if platform or deal_notes:
+        context_lines = ["STORED CONTEXT (platform notes and this deal's snapshot, gates and feedback):"]
+        for row in platform:
+            context_lines.append(f"- platform {row.get('kind')}: {row.get('summary')}")
+        for row in deal_notes:
+            context_lines.append(f"- deal {row.get('kind')}: {row.get('summary')}")
+        context_lines.append("")
+
     return "\n".join([
         "USER MEMORY (durable notes from earlier conversations; judge against their criteria when they have set them, and still say when a deal is below the Metalyzi default):",
         memory_block,
         "",
+        *context_lines,
         deal_block,
         "",
         "FLAGS ALREADY RAISED FROM THE RECORD (lead with the highest severity; do not drop a deal-killer):",
