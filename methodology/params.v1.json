@@ -1,0 +1,99 @@
+{
+  "methodologyVersion": "2026.12-v1",
+  "engineVersion": "flask-engine-1",
+  "defaults": {
+    "depositPct": 25,
+    "ltvPct": 75,
+    "interestRatePct": 5,
+    "shortStayInterestRatePct": 6,
+    "managementSingleLetPct": 10,
+    "managementHmoPct": 15,
+    "maintenanceAndVoidsPct": 10,
+    "insuranceBasicLetMonthly": 35,
+    "legalFees": 3000,
+    "shortStayCommissionPct": 15,
+    "channelManagerMonthly": 35,
+    "refinanceLtvPct": 75,
+    "contingencyPct": 20,
+    "contingencyUncertainPct": 25,
+    "hmoOccupancyPct": 92,
+    "voidWeeks": 0,
+    "mortgageTermYears": 25,
+    "mortgageType": "interest-only"
+  },
+  "targets": {
+    "cashRoiPct": 20,
+    "bmvPct": 20
+  },
+  "priceToCompsBands": [
+    {"below": 90, "band": "strong"},
+    {"from": 90, "to": 100, "band": "acceptable"},
+    {"from": 101, "to": 110, "band": "negotiate"},
+    {"from": 111, "to": 125, "band": "do_not_proceed_at_asking"},
+    {"above": 125, "band": "abort"}
+  ],
+  "hmoTrafficLights": {
+    "noiMarginPct": {"greenMin": 35, "amberMin": 25},
+    "netYieldPct": {"greenMin": 8, "amberMin": 6},
+    "cashOnCashPct": {"greenMin": 15, "amberMin": 10}
+  },
+  "affordability": {
+    "icrBasicOrCompanyPct": 125,
+    "icrHigherRatePct": 145,
+    "stressRatePct": 5.5,
+    "hmoRoomRentHaircutPct": 10
+  },
+  "rentToRent": {
+    "minMonthlyProfit": 500,
+    "minMarginPct": 20,
+    "maxPaybackMonths": 6
+  },
+  "shortStay": {
+    "breakEvenOccupancyPct": 50,
+    "maintenancePctOfTurnover": 7.5
+  },
+  "sdlt": {
+    "surchargeFloor": 40000,
+    "additionalDwellingPct": [5, 7, 10, 15, 17],
+    "additionalThresholds": [125000, 250000, 925000, 1500000],
+    "standardPct": [0, 2, 5, 10, 12],
+    "nonResidentialPct": [0, 2, 5],
+    "nonResidentialThresholds": [150000, 250000]
+  },
+  "scoreBands": [
+    {"min": 85, "label": "Exceptional", "colour": "teal"},
+    {"min": 70, "label": "Good Deal", "colour": "green"},
+    {"min": 55, "label": "Fair Deal", "colour": "amber"},
+    {"min": 40, "label": "Marginal", "colour": "orange"},
+    {"min": 25, "label": "Weak Deal", "colour": "red"},
+    {"min": 0, "label": "Poor Deal", "colour": "red"}
+  ],
+  "marketplaceBadge": {
+    "Exceptional": "Good",
+    "Good Deal": "Good",
+    "Fair Deal": "Fair",
+    "Marginal": "Poor",
+    "Weak Deal": "Poor",
+    "Poor Deal": "Poor"
+  },
+  "scoring": {
+    "cashRoiFullPointsAtPct": 20,
+    "grossYieldPoints": 0,
+    "btlCashRoiMaxPoints": 23,
+    "btlCashflowMaxPoints": 12,
+    "hmoCashRoiMaxPoints": 20,
+    "hmoCashflowMaxPoints": 10
+  },
+  "comps": {
+    "startRadiusM": 400,
+    "widenRadiiM": [800, 1600],
+    "minComps": 3,
+    "idealComps": 6,
+    "soldWithinMonths": 24
+  },
+  "marketplaceGates": {
+    "minScore": 55,
+    "finderMinBmvPct": 20
+  },
+  "flipStackPctOfEndValue": [100, 95, 90]
+}
