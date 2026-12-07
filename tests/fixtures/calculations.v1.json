@@ -1,0 +1,17 @@
+{
+  "note": "Figures that differ from tests/fixtures/calculations.json after methodology 2026.12-v1. Every other expected field must still match the legacy fixture to the penny.",
+  "overrides": {
+    "Flip Standard": {
+      "refurb_cost": {
+        "value": 31200,
+        "comment": "Contingency default was 15% in the legacy fixture (£26,000 → £29,900) and 10% in the previous frontend flip branch. Methodology default is 20% unless structure, damp or wiring are uncertain (25%). £26,000 × 1.20 = £31,200."
+      }
+    },
+    "SA Owned": {
+      "monthly_mortgage": {
+        "value": 625,
+        "comment": "The legacy serviced-accommodation path set the mortgage to £0 even when the operator owns the property. The ported engine charges interest-only on the £150,000 loan at 5%: £625 a month. Monthly revenue is unchanged at £1,785."
+      }
+    }
+  }
+}

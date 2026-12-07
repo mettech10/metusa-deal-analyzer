@@ -8,7 +8,7 @@ import os
 import re
 from typing import Any
 
-from advisor.context import is_uuid, load_user_deal
+from advisor.context import is_uuid, load_user_deal, memory_context_for
 from advisor.disclaimer import DISCLAIMER, ensure_disclaimer
 from advisor.errors import (
     AdvisorUnavailable,
@@ -303,7 +303,14 @@ def chat(user: dict, message: str, deal_id: str | None = None, conversation_id: 
         memory = {}
 
     system = build_system_prompt(topics, mode="chat")
-    turn = build_turn_message(question=text, deal=deal, memory=memory, flags=flags, missing=missing)
+    turn = build_turn_message(
+        question=text,
+        deal=deal,
+        memory=memory,
+        flags=flags,
+        missing=missing,
+        memory_context=memory_context_for(user_id, deal),
+    )
     history = _history_messages(user_id, conversation["id"]) if conversation else []
     reply = ensure_disclaimer(_call_model(
         history + [{"role": "user", "content": turn}],
@@ -361,7 +368,14 @@ def review(user: dict, deal_id: str | None) -> dict:
         memory = {}
 
     system = build_system_prompt(topics, mode="review")
-    turn = build_turn_message(question=question, deal=deal, memory=memory, flags=detected, missing=missing)
+    turn = build_turn_message(
+        question=question,
+        deal=deal,
+        memory=memory,
+        flags=detected,
+        missing=missing,
+        memory_context=memory_context_for(user_id, deal),
+    )
     source = "model"
     try:
         raw = _call_model(

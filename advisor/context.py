@@ -321,11 +321,81 @@ def normalise_screener_deal(row: dict, user_id: str) -> dict | None:
     }
 
 
+def normalise_marketplace_deal(row: dict) -> dict | None:
+    """A live marketplace card. Any signed-in user may open it; there is no owner check.
+
+    The card never carries a full address or a listing photo.
+    """
+    if not row or row.get("status") not in (None, "live"):
+        return None
+    strategy = normalise_strategy(row.get("strategy"))
+    gates = _as_dict(row.get("gates"))
+    cashflow = parse_number(row.get("monthly_cashflow"))
+    return {
+        "id": str(row.get("id")),
+        "source": "marketplace_deals",
+        "strategy": strategy,
+        "strategy_tags": [strategy] if strategy else [],
+        "address": None,
+        "postcode": row.get("postcode_district"),
+        "inputs": {
+            "purchasePrice": row.get("asking_price"),
+            "strategy": row.get("strategy"),
+            "postcode": row.get("postcode_district"),
+            "areaLabel": row.get("area_label"),
+        },
+        "engine": {
+            "sdlt": None,
+            "yield": parse_number(row.get("gross_yield_pct")),
+            "net_yield": None,
+            "cashflow_monthly": cashflow,
+            "cashflow_annual": None if cashflow is None else cashflow * 12,
+            "roi": parse_number(row.get("cash_roi_pct")),
+            "score": parse_number(row.get("score")),
+        },
+        "signals": _signals(strategy, {"purchasePrice": row.get("asking_price"), "arv": row.get("end_value")}, {}, {}, {
+            "sdlt": None, "yield": None, "net_yield": None, "cashflow_monthly": cashflow,
+            "cashflow_annual": None, "roi": None, "score": parse_number(row.get("score")),
+        }),
+        "text_blob": row.get("summary") or "",
+        "checks": gates.get("checks") if isinstance(gates.get("checks"), dict) else {},
+    }
+
+
+def memory_context_for(user_id: str, deal: dict | None) -> dict:
+    """Platform notes and this deal's snapshot, gate result and feedback.
+
+    Empty when nothing has been stored. Failures stay empty so a chat still runs.
+    """
+    from memory.store import get_memory_store
+
+    try:
+        store = get_memory_store()
+        district = None
+        strategy = None
+        if deal:
+            postcode = str(deal.get("postcode") or "")
+            district = postcode.split()[0] if postcode else None
+            strategy = deal.get("strategy")
+        platform = store.platform_context(district, strategy)
+        deal_rows: list[dict] = []
+        if deal and deal.get("id"):
+            for kind in ("analysis_snapshot", "gate_result", "feedback"):
+                deal_rows.extend(store.get("deal", str(deal["id"]), kind=kind))
+        return {
+            "platform": [{"kind": row.get("kind"), "summary": row.get("summary"), "key": row.get("key")} for row in platform[:8]],
+            "deal": [{"kind": row.get("kind"), "summary": row.get("summary")} for row in deal_rows[:8]],
+        }
+    except Exception:
+        return {"platform": [], "deal": []}
+
+
 def load_user_deal(user_id: str, deal_id: str) -> dict | None:
-    """Return the caller's saved analysis, or their screener deal, or None.
+    """Return the caller's saved analysis, their screener deal, or a live marketplace card.
 
     Saved analyses are preferred: they hold engine outputs. A screener handoff
-    row is only used when the user has not analysed that id.
+    row is only used when the user has not analysed that id. A marketplace card
+    is readable by any signed-in user.
     """
     from advisor.store import get_store
 
@@ -336,4 +406,16 @@ def load_user_deal(user_id: str, deal_id: str) -> dict | None:
     screener = store.get_screener_deal(user_id, deal_id)
     if screener is not None:
         return normalise_screener_deal(screener, user_id)
+    getter = getattr(store, "get_marketplace_deal", None)
+    if getter is not None:
+        market = getter(deal_id)
+        if market is not None:
+            return normalise_marketplace_deal(market)
+    try:
+        from marketplace.store import get_marketplace_store
+        market = get_marketplace_store().get_live(deal_id)
+    except Exception:
+        market = None
+    if market is not None:
+        return normalise_marketplace_deal(market)
     return None

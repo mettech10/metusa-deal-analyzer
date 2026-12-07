@@ -36,7 +36,7 @@ Stop when the deal stacks; do not force it by inflating occupancy or removing co
 4. Verify permissions (owner, lender, licence, planning, insurance).
 
 ## Worked example (invented)
-HMO: 5 rooms at £500 = £2,500 revenue. Rent £1,500; repair reserve £150; council tax £140; bills £320; internet £30. Costs £2,140; profit £360 (14.4% margin). Money in £6,000: payback 16.7 months. All three tests fail. Levers: rent cut to £1,350 gives costs £1,975 and profit £525 (21%). If the owner funds most of the works so money in is £2,850 (deposit £1,350 plus £1,500 of fit-out), payback is 5.4 months: all three pass.
+HMO: 5 rooms at £500 = £2,500 revenue. Rent £1,500; repair reserve £150; council tax £140; bills £320; internet £30. Costs £2,140; profit £360 (14.4% margin). Money in £6,000: payback 16.7 months. All three tests fail. Levers: rent cut to £1,350 gives costs £1,990 and profit £510 (20.4% margin). If the owner funds most of the works so money in is £2,850 (deposit £1,350 plus £1,500 of fit-out), payback is 5.6 months: all three pass.
 
 ## Red flags to raise
 - No owner or lender consent; no insurance.

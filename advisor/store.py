@@ -64,6 +64,8 @@ class MemoryAdvisorStore:
         self.memory: dict[str, dict] = {}
         self.analyses: dict[tuple[str, str], dict] = {}
         self.screener_deals: dict[tuple[str, str], dict] = {}
+        self.usage: dict[str, dict] = {}
+        self.marketplace_deals: dict[str, dict] = {}
 
     def seed_analysis(self, row: dict) -> None:
         user_id = str(row.get("user_id") or "")
@@ -141,13 +143,51 @@ class MemoryAdvisorStore:
         rows.sort(key=lambda row: row.get("created_at") or "")
         return rows
 
+    def seed_marketplace_deal(self, row: dict) -> None:
+        self.marketplace_deals[str(row.get("id"))] = row
+
+    def get_marketplace_deal(self, deal_id: str) -> dict | None:
+        row = self.marketplace_deals.get(str(deal_id))
+        if row and row.get("status", "live") == "live":
+            return row
+        return None
+
     def get_memory(self, user_id: str) -> dict:
-        facts = self.memory.get(str(user_id))
-        return dict(facts) if isinstance(facts, dict) else {}
+        from memory.store import get_memory_store
+        items = get_memory_store().get("user", str(user_id), kind="profile", user_id=str(user_id))
+        facts: dict = {}
+        for item in items:
+            if item.get("key") == "facts" and isinstance(item.get("content"), dict):
+                facts = {key: value for key, value in item["content"].items() if not str(key).startswith("_")}
+        usage = self.usage.get(str(user_id))
+        if usage:
+            facts = dict(facts)
+            facts["_usage"] = usage
+        return facts
 
     def save_memory(self, user_id: str, facts: dict) -> dict:
-        self.memory[str(user_id)] = dict(facts)
-        return self.memory[str(user_id)]
+        from methodology import METHODOLOGY_VERSION
+        from memory.store import get_memory_store
+        incoming = dict(facts or {})
+        usage = incoming.get("_usage")
+        if isinstance(usage, dict):
+            self.usage[str(user_id)] = usage
+        public = {key: value for key, value in incoming.items() if not str(key).startswith("_")}
+        get_memory_store().upsert([{
+            "scope": "user",
+            "subject_id": str(user_id),
+            "user_id": str(user_id),
+            "kind": "profile",
+            "key": "facts",
+            "content": public,
+            "summary": "Profile facts",
+            "source": "advisor",
+            "methodology_version": METHODOLOGY_VERSION,
+        }])
+        saved = dict(public)
+        if isinstance(usage, dict):
+            saved["_usage"] = usage
+        return saved
 
     def usage_today(self, user_id: str) -> int:
         facts = self.get_memory(user_id)
@@ -331,29 +371,77 @@ class SupabaseAdvisorStore:
         )
         return rows if isinstance(rows, list) else []
 
+    def get_marketplace_deal(self, deal_id: str) -> dict | None:
+        rows = self._request(
+            "GET",
+            "marketplace_deals",
+            params={"id": f"eq.{deal_id}", "status": "eq.live", "select": "*", "limit": "1"},
+        )
+        if not isinstance(rows, list) or not rows:
+            return None
+        return rows[0]
+
     def get_memory(self, user_id: str) -> dict:
+        from memory.store import get_memory_store
+        try:
+            items = get_memory_store().get("user", str(user_id), kind="profile", user_id=str(user_id))
+        except Exception:
+            items = []
+        facts: dict = {}
+        for item in items:
+            if item.get("key") == "facts" and isinstance(item.get("content"), dict):
+                facts = {key: value for key, value in item["content"].items() if not str(key).startswith("_")}
+        if not facts:
+            rows = self._request(
+                "GET",
+                "advisor_user_memory",
+                params={"user_id": f"eq.{user_id}", "select": "facts", "limit": "1"},
+            )
+            if isinstance(rows, list) and rows and isinstance(rows[0].get("facts"), dict):
+                facts = {key: value for key, value in rows[0]["facts"].items() if not str(key).startswith("_")}
+                usage = rows[0]["facts"].get("_usage")
+                if isinstance(usage, dict):
+                    facts["_usage"] = usage
+                return facts
         rows = self._request(
             "GET",
             "advisor_user_memory",
             params={"user_id": f"eq.{user_id}", "select": "facts", "limit": "1"},
         )
-        if not isinstance(rows, list) or not rows:
-            return {}
-        facts = rows[0].get("facts")
-        return dict(facts) if isinstance(facts, dict) else {}
+        if isinstance(rows, list) and rows and isinstance(rows[0].get("facts"), dict):
+            usage = rows[0]["facts"].get("_usage")
+            if isinstance(usage, dict):
+                facts = dict(facts)
+                facts["_usage"] = usage
+        return facts
 
     def save_memory(self, user_id: str, facts: dict) -> dict:
-        rows = self._request(
+        from methodology import METHODOLOGY_VERSION
+        from memory.store import get_memory_store
+        incoming = dict(facts or {})
+        usage = incoming.get("_usage") if isinstance(incoming.get("_usage"), dict) else {"date": _today(), "count": 0}
+        public = {key: value for key, value in incoming.items() if not str(key).startswith("_")}
+        get_memory_store().upsert([{
+            "scope": "user",
+            "subject_id": str(user_id),
+            "user_id": str(user_id),
+            "kind": "profile",
+            "key": "facts",
+            "content": public,
+            "summary": "Profile facts",
+            "source": "advisor",
+            "methodology_version": METHODOLOGY_VERSION,
+        }])
+        self._request(
             "POST",
             "advisor_user_memory",
             params={"on_conflict": "user_id"},
-            json_body={"user_id": str(user_id), "facts": facts, "updated_at": _now()},
-            prefer="resolution=merge-duplicates,return=representation",
+            json_body={"user_id": str(user_id), "facts": {"_usage": usage}, "updated_at": _now()},
+            prefer="resolution=merge-duplicates,return=minimal",
         )
-        if isinstance(rows, list) and rows:
-            saved = rows[0].get("facts")
-            return dict(saved) if isinstance(saved, dict) else dict(facts)
-        return dict(facts)
+        saved = dict(public)
+        saved["_usage"] = usage
+        return saved
 
     def usage_today(self, user_id: str) -> int:
         usage = (self.get_memory(user_id).get("_usage") or {})
@@ -384,6 +472,8 @@ def memory_store() -> MemoryAdvisorStore:
 
 def reset_memory_store() -> MemoryAdvisorStore:
     global _memory
+    from memory.store import reset_memory_store as reset_items
+    reset_items()
     with _lock:
         _memory = MemoryAdvisorStore()
         return _memory

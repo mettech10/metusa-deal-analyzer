@@ -1,0 +1,149 @@
+{
+  "methodologyVersion": "2026.12-v1",
+  "tolerance": {"money": 1, "percent": 0.05},
+  "cases": [
+    {
+      "id": "single-let",
+      "kind": "screen",
+      "input": {
+        "investmentType": "btl",
+        "purchasePrice": 150000,
+        "monthlyRent": 900,
+        "depositPercentage": 25,
+        "interestRate": 5,
+        "mortgageType": "interest-only",
+        "purchaseType": "mortgage",
+        "managementFeePercent": 10,
+        "maintenancePercent": 10,
+        "legalFees": 3000,
+        "surveyCosts": 0,
+        "refurbishmentBudget": 0,
+        "insurance": 0,
+        "voidWeeks": 0,
+        "bills": 0,
+        "buyerType": "additional"
+      },
+      "expect": {
+        "interestMonthly": 468.75,
+        "cashflowMonthly": 251.25,
+        "cashflowAnnual": 3015,
+        "sdlt": 8000,
+        "moneyIn": 48500,
+        "cashRoi": 6.22,
+        "cashRoiPass": false
+      }
+    },
+    {
+      "id": "hmo",
+      "kind": "screen",
+      "input": {
+        "investmentType": "hmo",
+        "purchasePrice": 120000,
+        "monthlyRent": 2250,
+        "roomCount": 5,
+        "avgRoomRate": 450,
+        "depositPercentage": 25,
+        "interestRate": 5,
+        "mortgageType": "interest-only",
+        "purchaseType": "mortgage",
+        "managementFeePercent": 15,
+        "maintenancePercent": 10,
+        "bills": 450,
+        "insurance": 0,
+        "legalFees": 3000,
+        "surveyCosts": 0,
+        "refurbishmentBudget": 20000,
+        "furnishing": 6000,
+        "voidWeeks": 0,
+        "buyerType": "additional",
+        "bedrooms": 5
+      },
+      "expect": {
+        "interestMonthly": 375,
+        "costsMonthly": 1387.5,
+        "cashflowMonthly": 862.5,
+        "cashflowAnnual": 10350,
+        "sdlt": 6000,
+        "moneyIn": 65000,
+        "cashRoi": 15.92,
+        "noiMonthly": 1237.5,
+        "noiMarginPct": 55,
+        "noiMargin": "green",
+        "netYieldPct": 12.38,
+        "netYield": "green",
+        "cashOnCash": "green"
+      }
+    },
+    {
+      "id": "refi-released",
+      "kind": "refinance",
+      "input": {"price": 140000, "sdlt": 7300, "legals": 3000, "refurb_incl_contingency": 40000, "end_value": 260000},
+      "expect": {"totalCost": 190300, "loanAt75": 195000, "cashReleased": 4700, "roiInfinite": true, "flip100": 69700}
+    },
+    {
+      "id": "refi-pass-90",
+      "kind": "refinance",
+      "input": {"price": 120000, "other_buying_costs": 6500, "refurb_incl_contingency": 30000, "end_value": 215000},
+      "expect": {"totalCost": 156500, "loanAt75": 161250, "cashReleased": 4750, "flip90": 37000}
+    },
+    {
+      "id": "refi-fail",
+      "kind": "refinance",
+      "input": {"price": 160000, "sdlt": 8700, "legals": 3000, "refurb_incl_contingency": 30000, "end_value": 240000, "monthly_rent": 1200},
+      "expect": {"totalCost": 201700, "loanAt75": 180000, "moneyLeftIn": 21700, "roiOnMoneyLeftIn": 11.61, "pass": false}
+    },
+    {
+      "id": "sdlt",
+      "kind": "sdlt",
+      "rows": [
+        {"price": 100000, "buyerType": "additional", "amount": 5000, "needsAdviserCheck": false},
+        {"price": 140000, "buyerType": "additional", "amount": 7300, "needsAdviserCheck": false},
+        {"price": 150000, "buyerType": "additional", "amount": 8000, "needsAdviserCheck": false},
+        {"price": 200000, "buyerType": "additional", "amount": 11500, "needsAdviserCheck": false},
+        {"price": 400000, "buyerType": "additional", "amount": 30000, "needsAdviserCheck": false},
+        {"price": 39999, "buyerType": "additional", "amount": 0, "needsAdviserCheck": false, "regime": "england_standard"},
+        {"price": 200000, "buyerType": "company", "needsAdviserCheck": true}
+      ]
+    },
+    {
+      "id": "affordability-hmo",
+      "kind": "affordability",
+      "input": {"rooms": 5, "room_rent": 480, "apply_hmo_haircut": true, "price": 180000},
+      "expect": {"acceptedAnnualRent": 25920, "maxLoanByIcr": 377018, "maxLoanByLtv": 135000, "binding": "ltv"}
+    },
+    {
+      "id": "hmo-income",
+      "kind": "hmo-income",
+      "input": {"rooms": 6, "room_rent": 500, "occupancy_pct": 92, "operating_costs_annual": 21000, "price": 200000},
+      "expect": {"effectiveAnnualRent": 33120, "annualNoi": 12120, "noiMarginPct": 36.6, "noiMargin": "green", "netYieldPct": 6.06, "netYield": "amber"}
+    },
+    {
+      "id": "rent-to-rent",
+      "kind": "r2r",
+      "fail": {"revenue": 2500, "rent": 1500, "repairs": 150, "council_tax": 140, "bills": 320, "internet": 30, "money_in": 6000},
+      "failExpect": {"costs": 2140, "monthlyProfit": 360, "marginPct": 14.4, "paybackMonths": 16.7, "pass": false},
+      "pass": {"revenue": 2500, "rent": 1350, "repairs": 150, "council_tax": 140, "bills": 320, "internet": 30, "money_in": 2850},
+      "passExpect": {"costs": 1990, "monthlyProfit": 510, "marginPct": 20.4, "paybackMonths": 5.6, "pass": true}
+    },
+    {
+      "id": "short-stay",
+      "kind": "sa",
+      "input": {
+        "nightly_rate": 150,
+        "occupancy_pct": 65,
+        "rent": 1100,
+        "cleaning_at_base": 400,
+        "utilities_and_council": 350,
+        "maintenance_pct": 7.5,
+        "base_occupancy_pct": 65
+      },
+      "expect": {"turnoverAtTarget": 2925, "profitAtTarget": 381.88, "turnoverAt50": 2250, "costsAt50": 2298.94, "profitAt50": -48.94, "pass": false}
+    },
+    {
+      "id": "contingency",
+      "kind": "contingency",
+      "works": 25000,
+      "expect": 5000
+    }
+  ]
+}
