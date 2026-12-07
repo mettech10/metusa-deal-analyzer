@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "last_reviewed": "2026-12-07",
+  "jurisdiction": "England",
+  "note": "General information only; not financial, legal or tax advice. Items with law_sensitive=true need periodic review.",
+  "strategy_tags": [
+    "btl",
+    "hmo",
+    "brrrr",
+    "flip",
+    "sa",
+    "r2r",
+    "lease-option",
+    "development"
+  ],
+  "topics": [
+    {
+      "id": "advisor-policy",
+      "title": "Advisor policy (always load first)",
+      "when_to_use": "Always. Disclaimer, scope, data-integrity rules, deal-killer ordering, verdict vocabulary and escalation phrases.",
+      "file": "00-advisor-policy.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 6565
+    },
+    {
+      "id": "law-currency",
+      "title": "Law currency: current England rules",
+      "when_to_use": "Any deal touching tenancy type, possession, deposits, stamp duty, reliefs, licensing penalties, EPC dates or short lets; overrides other files on law.",
+      "file": "01-law-currency.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 4208
+    },
+    {
+      "id": "core-screening",
+      "title": "Core screening rules",
+      "when_to_use": "First-pass screening of any deal: ROI target, below-market-value target, area direction, standard cost allowances, cash-in estimate.",
+      "file": "02-core-screening-rules.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3932
+    },
+    {
+      "id": "deal-maths",
+      "title": "Deal maths and default assumptions",
+      "when_to_use": "Reproducing or sanity-checking cash in, cash flow, ROI, payback or cash released; explaining engine output; spotting missing cost lines.",
+      "file": "03-deal-maths-and-defaults.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 4807
+    },
+    {
+      "id": "sdlt-tax",
+      "title": "Stamp duty method and tax pointers",
+      "when_to_use": "Stamp duty feeding cash in or ROI, buyer-type questions, reliefs, or general tax questions on property.",
+      "file": "04-sdlt-and-tax-pointers.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "development"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 3408
+    },
+    {
+      "id": "valuation-comps",
+      "title": "Valuation, comparables and end value",
+      "when_to_use": "Assessing market value, BMV claims, post-refurb end value or GDV from the comparables in a deal.",
+      "file": "05-valuation-and-comparables.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3550
+    },
+    {
+      "id": "area-demand",
+      "title": "Area and tenant/guest demand checks",
+      "when_to_use": "Judging whether an area has enough renters, room-seekers or guests; rental demand ratio, HMO demand score, short-stay hotel and occupancy tests.",
+      "file": "06-area-demand.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "sa",
+        "r2r"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3093
+    },
+    {
+      "id": "hmo-legal",
+      "title": "HMO licensing, planning and room sizes",
+      "when_to_use": "Any HMO or multi-let deal: licence type, Article 4, use class, occupancy limits, room-size minimums, penalties, kill-the-deal checklist.",
+      "file": "07-hmo-licensing-planning.md",
+      "tags": [
+        "hmo",
+        "r2r",
+        "brrrr"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 4771
+    },
+    {
+      "id": "hmo-economics",
+      "title": "HMO selection and economics",
+      "when_to_use": "Appraising an HMO: configuration, running-cost benchmarks, NOI margin, net yield and cash-on-cash traffic lights.",
+      "file": "08-hmo-economics.md",
+      "tags": [
+        "hmo",
+        "brrrr",
+        "r2r"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 4272
+    },
+    {
+      "id": "tenancy-operations",
+      "title": "Tenancy compliance and operations (England)",
+      "when_to_use": "Let property compliance: periodic tenancies, deposit protection deadlines, certificates, renewal calendar, arrears routine, assumptions about possession.",
+      "file": "09-tenancy-and-hmo-operations.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "r2r"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 3872
+    },
+    {
+      "id": "lender-refinance",
+      "title": "Lender affordability and refinance process",
+      "when_to_use": "Estimating loan capacity (LTV and interest cover), funds needed, timelines, documents and valuation pack for refinance.",
+      "file": "10-lender-affordability-and-refinance.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3709
+    },
+    {
+      "id": "brrr-flip",
+      "title": "Refurb-and-refinance and flip",
+      "when_to_use": "Deals with major refurbishment: 75% refinance test, stacked flip exit, contingency, finance costs, cash left in.",
+      "file": "11-brrr-and-flip.md",
+      "tags": [
+        "brrrr",
+        "flip",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3665
+    },
+    {
+      "id": "refurb-costing",
+      "title": "Refurbishment costing",
+      "when_to_use": "Sense-checking a refurb budget or estimating one when missing; indicative ranges, contingency, cross-checks.",
+      "file": "12-refurb-costing.md",
+      "tags": [
+        "brrrr",
+        "flip",
+        "btl",
+        "hmo",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 2743
+    },
+    {
+      "id": "serviced-accommodation",
+      "title": "Serviced accommodation (short stay)",
+      "when_to_use": "Short-stay purchase or rent-to-short-stay deals: occupancy and rate targets, cost screen, 50% occupancy break-even, permissions, plan B.",
+      "file": "13-serviced-accommodation.md",
+      "tags": [
+        "sa",
+        "r2r",
+        "brrrr"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 4065
+    },
+    {
+      "id": "rent-to-rent",
+      "title": "Rent-to-rent stack tests",
+      "when_to_use": "Deals where the user leases and sublets: profit, margin and payback tests, negotiation levers, consent and licensing exposure.",
+      "file": "14-rent-to-rent.md",
+      "tags": [
+        "r2r",
+        "hmo",
+        "sa"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 3230
+    },
+    {
+      "id": "lease-option",
+      "title": "Lease and purchase options (screening)",
+      "when_to_use": "Option-based control deals: option term formula, cash-flow, uplift and year-one return tests, legal checks to raise.",
+      "file": "15-lease-option.md",
+      "tags": [
+        "lease-option",
+        "r2r",
+        "btl"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 3050
+    },
+    {
+      "id": "development",
+      "title": "Small development and conversion appraisal",
+      "when_to_use": "Feasibility of a new build or conversion: cost structure, GDV, profit on GDV and cost, downside cases, contingency.",
+      "file": "16-development-appraisal.md",
+      "tags": [
+        "development",
+        "flip"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3202
+    },
+    {
+      "id": "property-risk",
+      "title": "Property risk checklist and viewing points",
+      "when_to_use": "Reviewing listing, title, survey or viewing facts for deal-killers: leasehold, construction, flood, knotweed, EPC, unauthorised works, inspection items.",
+      "file": "17-property-risk-checklist.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3491
+    },
+    {
+      "id": "due-diligence",
+      "title": "Due-diligence evidence and maximum price",
+      "when_to_use": "Checking a deal's evidence is complete and computing the highest price that still meets targets.",
+      "file": "18-due-diligence-and-offer-ceiling.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": false,
+      "size_bytes": 3617
+    },
+    {
+      "id": "professional-advice",
+      "title": "When to send the user to a professional",
+      "when_to_use": "Business structure, regulation, contracts, raising money, tax, insurance or mortgage questions; short pointer list only.",
+      "file": "19-professional-advice-pointers.md",
+      "tags": [
+        "btl",
+        "hmo",
+        "brrrr",
+        "flip",
+        "sa",
+        "r2r",
+        "lease-option",
+        "development"
+      ],
+      "law_sensitive": true,
+      "size_bytes": 2316
+    }
+  ]
+}
