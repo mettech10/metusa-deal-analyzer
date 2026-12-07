@@ -8,10 +8,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8080 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
+# libatomic1 is required before `playwright install`: the driver is a Node
+# binary that will not start on slim images without it, so --with-deps never runs.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        libatomic1 \
         fontconfig \
         libjpeg62-turbo \
         libxrender1 \
