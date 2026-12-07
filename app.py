@@ -10674,6 +10674,13 @@ def gdv_calculate():
 from deals_api import register_deals_routes
 register_deals_routes(app, limiter)
 
+# In-app Deal Advisor (/v1/advisor/*). Off unless ADVISOR_ENABLED=true.
+try:
+    from advisor.blueprint import register_advisor
+    register_advisor(app, limiter)
+except Exception as _advisor_exc:
+    print(f"[WARN] advisor routes not registered: {_advisor_exc}")
+
 
 if __name__ == '__main__':
     # Security: Don't run with debug in production

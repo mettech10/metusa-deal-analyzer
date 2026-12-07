@@ -437,6 +437,159 @@ LS1, LS2, LS6, LS11, M1, M14, M40, B1, B29, L1, L8, S1, S2, NG1, NG7, E1, E3, N1
 
 ---
 
+## Deal Advisor API
+
+In-app chat that explains a signed-in user's own analysed deals, using the methodology files in `advisor/knowledge/` (the manifest is `knowledge.json`). Routes live under `/v1/*` and use the same Bearer Supabase access token and CORS rules as `POST /v1/deals`.
+
+The feature is **off** until `ADVISOR_ENABLED=true`. While it is off every advisor route returns HTTP 404:
+
+```json
+{ "error": "advisor_disabled", "message": "Deal Advisor is not enabled." }
+```
+
+Apply `supabase/migrations/20261207_advisor_conversations.sql` before turning it on. That migration creates `advisor_conversations`, `advisor_messages` and `advisor_user_memory`, each with row level security on `auth.uid()`. The API uses the service role and still filters every query by the signed-in `user_id`.
+
+### Environment variables
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `ADVISOR_ENABLED` | to turn the feature on | `false` | Feature flag |
+| `AI_PROVIDER` | yes, when enabled | `anthropic` | Same gateway as the AI deal score |
+| `AI_MODEL` | no | `claude-sonnet-4-6` | Default model when `ADVISOR_MODEL` is unset |
+| `ANTHROPIC_MODEL` | no | — | Legacy alias, still honoured by the gateway |
+| `ANTHROPIC_API_KEY` | yes, when enabled | — | Provider key used by the gateway |
+| `ADVISOR_MODEL` | no | falls back to `AI_MODEL` | Model override for advisor calls only |
+| `ADVISOR_MAX_TOKENS` | no | `1000` | Chat reply token cap |
+| `ADVISOR_REVIEW_MAX_TOKENS` | no | `700` | Review token cap |
+| `ADVISOR_MEMORY_MAX_TOKENS` | no | `300` | Memory summariser token cap |
+| `ADVISOR_TIMEOUT_SECONDS` | no | `60` | Provider timeout |
+| `ADVISOR_MAX_TOPICS` | no | `6` | Extra knowledge files after policy + law |
+| `ADVISOR_MAX_KNOWLEDGE_CHARS` | no | `48000` | Cap on knowledge text in the prompt |
+| `ADVISOR_MAX_HISTORY` | no | `10` | Prior messages sent back to the model |
+| `ADVISOR_DAILY_LIMIT_FREE` | no | `8` | Messages per UTC day, no active subscription |
+| `ADVISOR_DAILY_LIMIT_PAY_PER_DEAL` | no | `15` | Active `plan_id` containing pay-per-deal |
+| `ADVISOR_DAILY_LIMIT_STARTER` | no | `40` | Active starter plan |
+| `ADVISOR_DAILY_LIMIT_PRO` | no | `120` | Active pro plan, or any other active plan |
+| `ADVISOR_DAILY_LIMIT_UNLIMITED` | no | `400` | Active unlimited plan |
+| `SUPABASE_URL` | yes, in production | — | Already used by `/v1/deals` |
+| `SUPABASE_SERVICE_KEY` | yes, in production | — | Service role. User JWTs are never the `apikey` |
+
+Plan lookup reuses `check_subscription`: an active row in `subscriptions` for the user's email. No active row means the free cap. An active row with no recognisable `plan_id` uses the pro cap. Chat messages and reviews both count. The memory summariser does not.
+
+### POST /v1/advisor/chat
+
+```json
+{
+  "message": "What does the cash flow say?",
+  "deal_id": "optional-uuid-of-a-saved-analysis-or-screener-deal",
+  "conversation_id": "optional-uuid-from-a-previous-reply",
+  "stream": false
+}
+```
+
+`deal_id` must be an analysis or screener deal owned by the token's user. A foreign or unknown id is HTTP 404. The service reads that row's inputs and the engine outputs (SDLT, yield, cash flow, ROI, score) and the model is told to report the engine figures.
+
+Plain JSON response (HTTP 200):
+
+```json
+{
+  "conversation_id": "uuid",
+  "reply": "Plain-English answer.\n\nThis is general information based on the deal data in Metalyzi, not financial, legal or tax advice. ...",
+  "flags": [
+    {
+      "code": "cashflow",
+      "severity": "deal_killer",
+      "title": "Negative or near-zero monthly cash flow",
+      "detail": "Engine monthly cash flow is £-40. Negative cash flow is a deal-killer on these figures."
+    }
+  ],
+  "disclaimer": "This is general information based on the deal data in Metalyzi, not financial, legal or tax advice. For anything that depends on law, tax, lending or contracts, speak to a qualified solicitor, tax adviser or mortgage broker.",
+  "deal_id": "uuid-or-null",
+  "topics": ["advisor-policy", "law-currency", "core-screening"]
+}
+```
+
+`flags` follow the policy order: `permission_legality`, `stale_law`, `refinance_75`, `cashflow`, `roi`, `valuation`, `demand`, `missing_data`. Severity is `deal_killer`, `warning` or `info`. `topics` is for debugging; do not show those ids to the user.
+
+Set `"stream": true` for `text/event-stream` instead of JSON. The reply is produced, saved, then delivered as events:
+
+```
+event: meta
+data: {"conversation_id":"...","flags":[],"disclaimer":"...","deal_id":null,"topics":["advisor-policy","law-currency"]}
+
+event: delta
+data: {"text":"...chunk..."}
+
+event: done
+data: {"conversation_id":"..."}
+```
+
+### GET /v1/advisor/conversations
+
+Optional query `limit` (default 50, max 100).
+
+```json
+{
+  "conversations": [
+    {
+      "id": "uuid",
+      "deal_id": "uuid-or-null",
+      "deal_source": "saved_analyses",
+      "title": "What does the cash flow say?",
+      "created_at": "2026-12-07T13:00:00+00:00",
+      "updated_at": "2026-12-07T13:00:00+00:00"
+    }
+  ]
+}
+```
+
+### GET /v1/advisor/conversations/\<id\>
+
+Same object plus `messages`: `{id, role, content, flags, created_at}`. Another user's id is HTTP 404.
+
+### POST /v1/advisor/review
+
+```json
+{ "deal_id": "uuid" }
+```
+
+```json
+{
+  "deal_id": "uuid",
+  "verdict": "stop",
+  "verdict_label": "Do not proceed on current facts",
+  "flags": [
+    {
+      "code": "permission_legality",
+      "severity": "deal_killer",
+      "title": "Permission and legality",
+      "detail": "..."
+    }
+  ],
+  "missing_data": ["sold comparables"],
+  "explanation": "Short paragraph naming the biggest issue and the next check.\n\nThis is general information...",
+  "disclaimer": "This is general information based on the deal data in Metalyzi, not financial, legal or tax advice. For anything that depends on law, tax, lending or contracts, speak to a qualified solicitor, tax adviser or mortgage broker.",
+  "topics": ["advisor-policy", "law-currency"],
+  "source": "model"
+}
+```
+
+`verdict` is `go`, `caution` or `stop`. `verdict_label` is the policy phrase: Looks workable, Conditional, Weak, or Do not proceed on current facts. A deal-killer forces `stop` even if the model said otherwise. `source` is `model` or `fallback` (fallback means the written review used the stored figures because the model reply was unusable).
+
+### Errors
+
+| HTTP | `error` | When |
+|---|---|---|
+| 401 | `unauthorised` | Missing or rejected Bearer token |
+| 400 | `validation_error` | Bad JSON, empty message, bad UUID |
+| 404 | `advisor_disabled` | `ADVISOR_ENABLED` is not on |
+| 404 | `not_found` | Deal or conversation is not this user's |
+| 429 | `rate_limited` | Daily cap. Body includes `plan`, `limit`, `used` |
+| 502 | `advisor_unavailable` | The model call failed |
+| 503 | `storage_unavailable` | Supabase or the advisor migration is missing |
+
+Every reply includes the disclaimer above. The advisor will not discuss another user's data, and it will not invent comparables or rents.
+
 ## 📞 Support
 
 For support, email uche@metusaproperty.co.uk or open an issue on GitHub.
