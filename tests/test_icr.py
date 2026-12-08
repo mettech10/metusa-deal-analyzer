@@ -1,5 +1,6 @@
 """P2-03: BTL lender ICR stress module."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -102,3 +103,13 @@ def test_endpoint_variable_and_errors(client):
     assert client.post("/v1/lending/icr", json={"rent_pcm": 0, "purchase_price_or_value": 200000, "pay_rate": 0.04}).status_code == 422
     assert client.post("/v1/lending/icr", json={"rent_pcm": 1000, "purchase_price_or_value": 200000, "pay_rate": -1}).status_code == 422
     assert client.post("/v1/lending/icr", json={}).status_code == 422
+
+
+# The frontend (dealcheck-uk lib/lending/icr-params.json) ships a byte-identical
+# copy of this file and pins the same hash. Change both together.
+ICR_PARAMS_SHA256 = "27e277cdf1d4e962a846d25fc82a7c0d75eafead11d0c3788e6415051225181f"
+
+
+def test_params_file_hash_is_pinned_for_frontend_parity():
+    path = Path(__file__).resolve().parent.parent / "lending" / "params.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == ICR_PARAMS_SHA256
