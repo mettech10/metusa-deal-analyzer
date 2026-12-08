@@ -21,17 +21,17 @@ const PRICE_IDS = {
 
 const plans = [
   {
-    name: "Free",
+    name: "Free Trial",
     price: "0",
-    period: "forever",
-    description: "Try it out with basic analysis",
+    period: "for 7 days",
+    description: "Everything in Pro, free for 7 days. No card needed.",
     features: [
-      "1 deal analysis per month",
-      "Basic financial calculations",
-      "SDLT calculator",
-      "Gross yield calculation",
+      "Unlimited deal analyses for 7 days",
+      "Full AI-powered insights",
+      "PDF report export",
+      "Then £5 per deal or £24.99/month",
     ],
-    cta: "Get Started Free",
+    cta: "Start 7-Day Free Trial",
     highlighted: false,
     priceId: null,
     mode: null as 'payment' | 'subscription' | null,
@@ -39,7 +39,7 @@ const plans = [
   },
   {
     name: "Pay Per Deal",
-    price: "2.99",
+    price: "5",
     period: "per deal",
     description: "Perfect for occasional investors",
     features: [
@@ -57,7 +57,7 @@ const plans = [
   },
   {
     name: "Pro",
-    price: "19.99",
+    price: "24.99",
     period: "per month",
     description: "For serious property investors",
     features: [
@@ -143,7 +143,7 @@ export function Pricing() {
             Simple, Transparent Pricing
           </h2>
           <p className="mt-4 text-pretty text-lg leading-relaxed text-muted-foreground">
-            Start free. Upgrade when you need more power.
+            Try everything free for 7 days. Then pay per deal, or go Pro.
           </p>
         </div>
 
