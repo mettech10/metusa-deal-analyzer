@@ -1,0 +1,31 @@
+{
+  "rules_version": "uk-transaction-tax-2026-27-v1",
+  "as_of": "2026-12-08",
+  "cases": [
+    {"name": "England, additional, £215,000", "price": 215000, "nation": "england", "buyer": {"additional_dwelling": true}, "tax": 12550},
+    {"name": "England, additional, £300,000", "price": 300000, "nation": "england", "buyer": {"additional_dwelling": true}, "tax": 20000},
+    {"name": "England, additional, £500,000", "price": 500000, "nation": "england", "buyer": {"additional_dwelling": true}, "tax": 40000},
+    {"name": "England, additional, £1,000,000", "price": 1000000, "nation": "england", "buyer": {"additional_dwelling": true}, "tax": 93750},
+    {"name": "England, additional, £215,000, non-resident", "price": 215000, "nation": "england", "buyer": {"additional_dwelling": true, "uk_resident": false}, "tax": 16850},
+    {"name": "England, main home, £300,000, non-resident", "price": 300000, "nation": "england", "buyer": {"additional_dwelling": false, "uk_resident": false}, "tax": 11000},
+    {"name": "England, company, £600,000, 17% applies", "price": 600000, "nation": "england", "buyer": {"type": "company", "company_relief_from_17pc": false}, "tax": 102000},
+    {"name": "England, company, £400,000 (higher rates)", "price": 400000, "nation": "england", "buyer": {"type": "company"}, "tax": 30000},
+    {"name": "England, FTB, £400,000", "price": 400000, "nation": "england", "buyer": {"first_time_buyer": true}, "tax": 5000},
+    {"name": "England, additional, £39,999", "price": 39999, "nation": "england", "buyer": {"additional_dwelling": true}, "tax": 0},
+    {"name": "Scotland, additional, £215,000 (LBTT £1,400 + ADS £17,200)", "price": 215000, "nation": "scotland", "buyer": {"additional_dwelling": true}, "tax": 18600},
+    {"name": "Scotland, additional, £300,000 (LBTT £4,600 + ADS £24,000)", "price": 300000, "nation": "scotland", "buyer": {"additional_dwelling": true}, "tax": 28600},
+    {"name": "Wales, additional, £215,000", "price": 215000, "nation": "wales", "buyer": {"additional_dwelling": true}, "tax": 11975},
+    {"name": "Wales, additional, £260,000 (gov.wales worked example)", "price": 260000, "nation": "wales", "buyer": {"additional_dwelling": true}, "tax": 15950},
+    {"name": "Wales, main residence, £280,000 (gov.wales worked example)", "price": 280000, "nation": "wales", "buyer": {"additional_dwelling": false}, "tax": 3300},
+    {"name": "England, main home, £295,000 (gov.uk worked example)", "price": 295000, "nation": "england", "buyer": {"additional_dwelling": false}, "tax": 4750},
+    {"name": "England, FTB, £500,000 (gov.uk worked example)", "price": 500000, "nation": "england", "buyer": {"first_time_buyer": true}, "tax": 10000},
+    {"name": "England, FTB, £500,001 (relief lost)", "price": 500001, "nation": "england", "buyer": {"first_time_buyer": true}, "tax": 15000.05},
+    {"name": "England, company, £600,000, 17% + non-resident 2%", "price": 600000, "nation": "england", "buyer": {"type": "company", "company_relief_from_17pc": false, "uk_resident": false}, "tax": 114000},
+    {"name": "England, non-residential, £275,000 (gov.uk worked example)", "price": 275000, "nation": "england", "buyer": {"property_use": "non_residential"}, "tax": 3250},
+    {"name": "England, non-resident, non-residential £275,000 (no surcharge)", "price": 275000, "nation": "england", "buyer": {"property_use": "mixed", "uk_resident": false}, "tax": 3250},
+    {"name": "Scotland, main home, £235,000 (revenue.scot worked example)", "price": 235000, "nation": "scotland", "buyer": {"additional_dwelling": false}, "tax": 1800},
+    {"name": "Scotland, FTB, £250,000 (revenue.scot worked example)", "price": 250000, "nation": "scotland", "buyer": {"first_time_buyer": true}, "tax": 1500},
+    {"name": "Scotland, company, £200,000 (ADS always for companies)", "price": 200000, "nation": "scotland", "buyer": {"type": "company"}, "tax": 17100},
+    {"name": "Scotland, additional, non-resident (no surcharge)", "price": 215000, "nation": "scotland", "buyer": {"additional_dwelling": true, "uk_resident": false}, "tax": 18600}
+  ]
+}
