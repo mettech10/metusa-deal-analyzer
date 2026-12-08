@@ -259,3 +259,111 @@ def test_all_fixtures_have_required_shape():
         assert "name" in fx, "fixture missing name"
         assert "input" in fx, f"fixture {fx.get('name')} missing input"
         assert "expected" in fx, f"fixture {fx.get('name')} missing expected"
+
+
+# ──────────────────────────────────────────────────────────────────────
+# P1-08 — projection uses the request's loan, rate, type, term and growth
+# ──────────────────────────────────────────────────────────────────────
+import projection as _projection  # noqa: E402
+
+_GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "projection_golden.json").read_text())
+
+
+@pytest.mark.parametrize("case", _GOLDEN["cases"], ids=[c["name"] for c in _GOLDEN["cases"]])
+def test_projection_matches_front_end_golden(case):
+    """Same inputs as dealcheck-uk P1-07 → same balance and cash flow (within £1)."""
+    i = case["input"]
+    got = _projection.project_years(
+        value0=i["value0"], annual_income=i["annualIncome"],
+        rent_linked_costs=i["rentLinkedCosts"], other_costs=i["otherCosts"],
+        loan=i["loan"], annual_rate=i["annualRate"], term_years=i["termYears"],
+        mortgage_type=i["mortgageType"], rent_growth_pct=i["rentGrowthPct"],
+        cost_growth_pct=i["costGrowthPct"], capital_growth_pct=i["capitalGrowthPct"],
+        capital_invested=i["capitalInvested"],
+    )
+    assert _projection.monthly_mortgage_payment(
+        i["loan"], i["annualRate"], i["termYears"], i["mortgageType"]) == case["monthlyPayment"]
+    for g, e in zip(got, case["expected"]):
+        assert abs(g["loanBalance"] - e["loanBalance"]) <= 1
+        assert abs(g["annualCashFlow"] - e["annualCashFlow"]) <= 1
+    assert got == case["expected"]
+
+
+def _btl(deposit, mortgage_type, rate=5.0, **extra):
+    payload = {
+        "dealType": "BTL", "purchasePrice": 200000, "monthlyRent": 1000,
+        "deposit": deposit, "interestRate": rate, "mortgageType": mortgage_type,
+        "mortgageTerm": 25, "buyerType": "additional", "address": "Test",
+        "postcode": "M14 5AA", "bedrooms": 3, "property_type": "terraced",
+        "annualRentIncrease": 3, "annualCostGrowth": 2.5, "capitalGrowthRate": 4,
+    }
+    payload.update(extra)
+    return payload
+
+
+@pytest.mark.parametrize("ltv", [60, 75, 85])
+@pytest.mark.parametrize("mortgage_type", ["interest-only", "repayment"])
+def test_projection_uses_request_ltv_and_mortgage_type(ltv, mortgage_type):
+    import app as app_module
+
+    result = app_module.analyze_deal(_btl(100 - ltv, mortgage_type))
+    proj = result["five_year_projection"]
+    loan = 200000 * ltv / 100
+    payment = _projection.monthly_mortgage_payment(loan, 5.0, 25, mortgage_type)
+    for row in proj:
+        expected = _projection.outstanding_balance(loan, 5.0, payment, 12 * row["year"], mortgage_type)
+        assert abs(row["loan_balance"] - expected) <= 1
+        assert row["equity"] == row["property_value"] - row["loan_balance"]
+    if mortgage_type == "interest-only":
+        assert {row["loan_balance"] for row in proj} == {round(loan)}
+    else:
+        assert proj[-1]["loan_balance"] < loan
+    # Legacy keys still present.
+    assert {"annual_rent", "annual_net", "cumulative_cashflow", "property_value",
+            "equity", "total_return"} <= set(proj[0])
+
+
+def test_changing_ltv_or_rate_changes_the_projection():
+    import app as app_module
+
+    base = app_module.analyze_deal(_btl(25, "repayment"))["five_year_projection"]
+    higher_ltv = app_module.analyze_deal(_btl(15, "repayment"))["five_year_projection"]
+    higher_rate = app_module.analyze_deal(_btl(25, "repayment", rate=6.5))["five_year_projection"]
+    assert higher_ltv[-1]["loan_balance"] > base[-1]["loan_balance"]
+    assert higher_rate[-1]["annual_net"] < base[-1]["annual_net"]
+
+
+def test_zero_growth_projection_is_flat():
+    import app as app_module
+
+    proj = app_module.analyze_deal(_btl(
+        25, "interest-only", annualRentIncrease=0, annualCostGrowth=0, capitalGrowthRate=0,
+    ))["five_year_projection"]
+    assert len({row["annual_net"] for row in proj}) == 1
+    assert len({row["property_value"] for row in proj}) == 1
+
+
+def test_stress_flag_uses_entered_rate_plus_three_points():
+    import app as app_module
+
+    result = app_module.analyze_deal(_btl(25, "repayment", rate=5.0, monthlyRent=900))
+    rate_flags = [f for f in result.get("risk_flags", []) if f.get("id") == "rate_risk"]
+    for f in rate_flags:
+        assert "entered rate plus 3 percentage points (8.0%)" in f["description"]
+
+
+def test_stress_flag_reprices_only_the_rate_rise():
+    """Stressed cash flow = headline cash flow − (payment at rate+3 − payment at rate)."""
+    import app as app_module
+
+    flags = app_module.generate_risk_flags(
+        deal_type="BTL", gross_yield=6, net_yield=4, monthly_cashflow=100, cash_on_cash=5,
+        risk_level="MEDIUM", loan_to_value=75, interest_rate=5.0, monthly_rent=1000,
+        monthly_mortgage=876.89, purchase_price=200000,
+        loan_amount=150000, mortgage_term_years=25, mortgage_type="repayment",
+    )
+    delta = (_projection.monthly_mortgage_payment(150000, 8.0, 25, "repayment")
+             - _projection.monthly_mortgage_payment(150000, 5.0, 25, "repayment"))
+    rate = next(f for f in flags if f["id"] == "rate_risk")
+    assert f"£{100 - delta:,.0f}" in rate["description"]
+    assert "entered rate plus 3 percentage points (8.0%)" in rate["description"]
