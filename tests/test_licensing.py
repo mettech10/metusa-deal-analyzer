@@ -5,6 +5,7 @@ No live HTTP: postcodes.io and planning.data.gov.uk are stubbed.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,24 @@ from licensing.models import DISCLAIMER_VERSION, SCHEME_STALE_AFTER_DAYS_COVERED
 from licensing.schemes import _flag_for_scheme, load_priority_schemes, match_schemes, schemes_meta
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# The curated seed was checked on 2026-09-14/28 and has dated facts (ward
+# start dates, freshness SLOs). Pin the clock so these tests describe the data
+# as it was checked, not whatever day CI happens to run on.
+FIXED_NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _pinned_clock(monkeypatch):
+    import importlib
+
+    for name in ("models", "schemes", "engine", "article4", "geo", "article4_register"):
+        try:
+            mod = importlib.import_module(f"licensing.{name}")
+        except ImportError:
+            continue
+        if hasattr(mod, "utcnow"):
+            monkeypatch.setattr(mod, "utcnow", lambda: FIXED_NOW)
 
 M14_POSTCODES_IO = {
     "status": 200,
@@ -461,9 +480,9 @@ def test_engine_conversion_from_c3_false_is_not_a_blocker():
 
 
 def _register(status="active", districts=("M14",), verified_at=None, verified=True):
-    from datetime import datetime, timedelta, timezone
+    from datetime import timedelta
 
-    stamp = verified_at or (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
+    stamp = verified_at or (FIXED_NOW - timedelta(days=10)).isoformat()
 
     def lookup(postcode, la_code):
         from licensing.article4_register import lookup_verified_article4
