@@ -230,3 +230,18 @@ def test_endpoint_validation(client):
     assert client.post("/v1/tax/transaction", json={}).status_code == 400
     assert client.post("/v1/tax/transaction", json={"price": 1, "nation": "mars"}).status_code == 400
     assert client.post("/v1/tax/transaction", json={"price": 1, "as_of": "nope"}).status_code == 400
+
+
+# ── FE mirror guard ─────────────────────────────────────────────────
+
+# SHA-256 of tax_rules/params/2026-27.json. dealcheck-uk pins the same hash
+# for its byte-identical copy (lib/tax/params-2026-27.json), so a change to
+# either copy fails a test until both files and both pins are updated.
+PARAMS_SHA256 = "4fe10ade9c894967078a951a6f31b7e5d2e3060f46960b53e7935e3cf6f85a54"
+
+
+def test_params_file_hash_is_pinned_for_fe_mirror():
+    import hashlib
+
+    path = Path(__file__).resolve().parent.parent / "tax_rules" / "params" / "2026-27.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == PARAMS_SHA256
