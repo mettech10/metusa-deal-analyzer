@@ -5668,6 +5668,26 @@ def v1_tax_transaction():
     return handle_transaction()
 
 
+@app.route('/v1/comps/stats', methods=['POST'])
+@limiter.limit("30 per minute")
+def v1_comps_stats():
+    """Comparable statistics: median, p25/p75, n, date window, Tukey outlier removal."""
+    from comps.api import handle_stats
+
+    def _land_registry_sold(postcode, property_type=None, property_type_detail=None, bedrooms=None):
+        if not validate_postcode(postcode):
+            raise ValueError("invalid postcode")
+        return land_registry.get_sold_prices_with_radius(
+            postcode,
+            limit=20,
+            property_type_detail=property_type_detail,
+            property_type=property_type,
+            bedrooms=int(bedrooms) if bedrooms else None,
+        )
+
+    return handle_stats(sold_fetcher=_land_registry_sold)
+
+
 @app.route('/v1/licensing/check', methods=['POST'])
 @limiter.limit("30 per minute")
 def v1_licensing_check():
