@@ -1,0 +1,125 @@
+{
+  "rules_version": "uk-transaction-tax-2026-27-v1",
+  "valid_from": "2025-04-01",
+  "review_by": "2027-04-06",
+  "verified_on": "2026-12-08",
+  "england": {
+    "tax_name": "SDLT",
+    "residential": {
+      "effective_from": "2025-04-01",
+      "source_url": "https://www.gov.uk/stamp-duty-land-tax/residential-property-rates",
+      "verified": true,
+      "bands": [
+        {"up_to": 125000, "rate": 0},
+        {"up_to": 250000, "rate": 0.02},
+        {"up_to": 925000, "rate": 0.05},
+        {"up_to": 1500000, "rate": 0.10},
+        {"up_to": null, "rate": 0.12}
+      ]
+    },
+    "higher_rates": {
+      "effective_from": "2024-10-31",
+      "source_url": "https://www.gov.uk/guidance/stamp-duty-land-tax-buying-an-additional-residential-property",
+      "verified": true,
+      "surcharge": 0.05,
+      "minimum_price": 40000,
+      "note": "Multiple Dwellings Relief withdrawn from 1 June 2024; not applied."
+    },
+    "first_time_buyer": {
+      "effective_from": "2025-04-01",
+      "source_url": "https://www.gov.uk/stamp-duty-land-tax/residential-property-rates",
+      "verified": true,
+      "max_price": 500000,
+      "bands": [
+        {"up_to": 300000, "rate": 0},
+        {"up_to": 500000, "rate": 0.05}
+      ]
+    },
+    "non_resident": {
+      "effective_from": "2021-04-01",
+      "source_url": "https://www.gov.uk/guidance/rates-of-stamp-duty-land-tax-for-non-uk-residents",
+      "verified": true,
+      "surcharge": 0.02,
+      "note": "Applies on top of all residential rates incl. FTB, higher rates, company purchases and the 17% rate (19%)."
+    },
+    "corporate_flat": {
+      "effective_from": null,
+      "source_url": "https://www.gov.uk/guidance/stamp-duty-land-tax-corporate-bodies",
+      "verified": true,
+      "rate": 0.17,
+      "threshold_exclusive": 500000,
+      "note": "Whole price, residential > £500,000 bought by certain companies unless a relief (e.g. property rental business) is claimed."
+    },
+    "non_residential": {
+      "effective_from": null,
+      "source_url": "https://www.gov.uk/stamp-duty-land-tax/nonresidential-and-mixed-rates",
+      "verified": true,
+      "bands": [
+        {"up_to": 150000, "rate": 0},
+        {"up_to": 250000, "rate": 0.02},
+        {"up_to": null, "rate": 0.05}
+      ]
+    }
+  },
+  "scotland": {
+    "tax_name": "LBTT",
+    "residential": {
+      "effective_from": null,
+      "source_url": "https://revenue.scot/taxes/land-buildings-transaction-tax/residential-property",
+      "verified": true,
+      "bands": [
+        {"up_to": 145000, "rate": 0},
+        {"up_to": 250000, "rate": 0.02},
+        {"up_to": 325000, "rate": 0.05},
+        {"up_to": 750000, "rate": 0.10},
+        {"up_to": null, "rate": 0.12}
+      ]
+    },
+    "ads": {
+      "effective_from": "2024-12-05",
+      "source_url": "https://revenue.scot/taxes/land-buildings-transaction-tax/additional-dwelling-supplement-ads",
+      "verified": true,
+      "rate": 0.08,
+      "minimum_price": 40000,
+      "note": "8% of the whole price. Contracts entered on or before 4 Dec 2024 keep 6% (not modelled). Every company purchase of a dwelling is subject to ADS."
+    },
+    "first_time_buyer": {
+      "effective_from": null,
+      "source_url": "https://revenue.scot/taxes/land-buildings-transaction-tax/lbtt-legislation-guidance/lbtt3001-exemptions-reliefs/lbtt3010-tax-reliefs/lbtt3048-first-time-buyer-relief",
+      "verified": true,
+      "nil_band_to": 175000,
+      "note": "Nil-rate band raised from £145,000 to £175,000 (max relief £600)."
+    }
+  },
+  "wales": {
+    "tax_name": "LTT",
+    "residential": {
+      "effective_from": "2022-10-10",
+      "source_url": "https://www.gov.wales/land-transaction-tax-rates-and-bands",
+      "verified": false,
+      "verification_note": "From the build brief's research (8 Dec 2026). gov.wales blocks automated fetches, so not re-fetched; cross-checked against the gov.wales worked example (£280,000 → £3,300).",
+      "bands": [
+        {"up_to": 225000, "rate": 0},
+        {"up_to": 400000, "rate": 0.06},
+        {"up_to": 750000, "rate": 0.075},
+        {"up_to": 1500000, "rate": 0.10},
+        {"up_to": null, "rate": 0.12}
+      ]
+    },
+    "higher_rates": {
+      "effective_from": "2024-12-11",
+      "source_url": "https://www.gov.wales/land-transaction-tax-rates-and-bands",
+      "verified": false,
+      "verification_note": "From the build brief's research (8 Dec 2026). gov.wales blocks automated fetches, so not re-fetched; cross-checked against the gov.wales worked example (£260,000 → £15,950). The £40,000 minimum and company treatment are not verified.",
+      "minimum_price": 40000,
+      "bands": [
+        {"up_to": 180000, "rate": 0.05},
+        {"up_to": 250000, "rate": 0.085},
+        {"up_to": 400000, "rate": 0.10},
+        {"up_to": 750000, "rate": 0.125},
+        {"up_to": 1500000, "rate": 0.15},
+        {"up_to": null, "rate": 0.17}
+      ]
+    }
+  }
+}

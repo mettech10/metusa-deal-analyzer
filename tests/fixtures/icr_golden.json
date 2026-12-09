@@ -1,0 +1,14 @@
+{
+  "rules_version": "uk-btl-icr-v1",
+  "cases": [
+    {"name": "rent £1,000, 125%, stress 5.5% → max loan ICR £174,545", "input": {"rent_pcm": 1000, "purchase_price_or_value": 1000000, "pay_rate": 0.035, "fix_years": 2, "borrower": "basic_rate"}, "expect": {"stress_rate": 0.055, "max_loan_icr": 174545.45}},
+    {"name": "rent £1,000, 145%, stress 5.5% → max loan ICR £150,470", "input": {"rent_pcm": 1000, "purchase_price_or_value": 1000000, "pay_rate": 0.035, "fix_years": 2, "borrower": "higher_additional"}, "expect": {"stress_rate": 0.055, "max_loan_icr": 150470.22}},
+    {"name": "loan £150,000, 125%, 5.5% → rent needed £859.38", "input": {"rent_pcm": 800, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2, "borrower": "basic_rate", "loan": 150000}, "expect": {"rent_needed_pcm": 859.38}},
+    {"name": "£220k price, 75% LTV (£165k), 145%, 5.5% → rent needed £1,096.56", "input": {"rent_pcm": 1000, "purchase_price_or_value": 220000, "pay_rate": 0.035, "fix_years": 2, "borrower": "higher_additional"}, "expect": {"loan": 165000, "rent_needed_pcm": 1096.56}},
+    {"name": "2-yr fix at 4.5% → stress 6.5%, rent £1,000, 125% → £147,692", "input": {"rent_pcm": 1000, "purchase_price_or_value": 1000000, "pay_rate": 0.045, "fix_years": 2, "borrower": "basic_rate"}, "expect": {"stress_rate": 0.065, "max_loan_icr": 147692.31}},
+    {"name": "5-yr fix at 4.5% → stress at pay rate, rent £1,000, 125% → £213,333", "input": {"rent_pcm": 1000, "purchase_price_or_value": 1000000, "pay_rate": 0.045, "fix_years": 5, "borrower": "basic_rate"}, "expect": {"stress_rate": 0.045, "max_loan_icr": 213333.33}},
+    {"name": "price £200k, loan £150k, rent £1,000, 5.5% → ICR 145.45%", "input": {"rent_pcm": 1000, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2, "borrower": "higher_additional", "loan": 150000}, "expect": {"icr_actual_pct": 145.45, "passes": true}},
+    {"name": "£200k, 75% LTV, rent £800 → ICR binds at £139,636", "input": {"rent_pcm": 800, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2, "borrower": "basic_rate"}, "expect": {"max_loan_icr": 139636.36, "max_loan": 139636.36, "limited_by": "icr", "passes": false}},
+    {"name": "£200k, 75% LTV, rent £1,000 → LTV binds at £150,000", "input": {"rent_pcm": 1000, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2, "borrower": "basic_rate"}, "expect": {"max_loan": 150000, "limited_by": "ltv", "passes": true}}
+  ]
+}
