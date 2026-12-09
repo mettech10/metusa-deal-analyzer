@@ -1,0 +1,28 @@
+{
+  "rules_version": "uk-btl-icr-v1",
+  "verified_on": "2026-12-08",
+  "source": {
+    "title": "PRA Supervisory Statement SS13/16 — Underwriting standards for buy-to-let mortgage contracts (January 2026 update, effective 1 January 2027)",
+    "url": "https://www.bankofengland.co.uk/prudential-regulation/publication/2016/underwriting-standards-for-buy-to-let-mortgage-contracts-ss"
+  },
+  "default_profile": "industry_standard",
+  "profiles": {
+    "industry_standard": {
+      "required_icr": {
+        "basic_rate": 1.25,
+        "limited_company": 1.25,
+        "higher_additional": 1.45
+      },
+      "stress_floor_rate": 0.055,
+      "stress_uplift_pp": 0.02,
+      "five_year_fix_min_years": 5,
+      "five_year_fix_stress": "pay_rate",
+      "default_max_ltv": 0.75,
+      "notes": {
+        "required_icr": "125% is the 'current industry standard' minimum ICR (SS13/16 para 2.7). 145% for higher/additional-rate taxpayers is common lender practice, not a PRA figure; lenders vary.",
+        "stress": "Stress rate = max(5.5% floor, pay rate + 2pp) (SS13/16 paras 2.13(b), 2.14), unless the rate is fixed for 5 years or more (para 2.12), where many lenders test at the pay rate.",
+        "basis": "ICR = monthly rent / monthly interest at the stress rate, tested interest-only even for repayment mortgages (SS13/16 para 2.3)."
+      }
+    }
+  }
+}

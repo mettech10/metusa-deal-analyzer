@@ -5650,6 +5650,15 @@ def health_check():
     return jsonify({'status': 'ok'})
 
 
+@app.route('/v1/lending/icr', methods=['POST'])
+@limiter.limit("60 per minute")
+def v1_lending_icr():
+    """BTL lender ICR stress test: stress rate, max loan (ICR vs LTV), rent needed."""
+    from lending.api import handle_icr
+
+    return handle_icr()
+
+
 @app.route('/v1/tax/transaction', methods=['POST'])
 @limiter.limit("60 per minute")
 def v1_tax_transaction():

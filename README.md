@@ -230,6 +230,31 @@ docker run -d -p 5000:5000 --name deal-analyzer metusa-deal-analyzer
 
 ## 📝 API Documentation
 
+### POST /v1/lending/icr
+Buy-to-let lender stress test, the interest coverage ratio (ICR). Thresholds live in
+`lending/params.json` per lender profile, sourced from PRA SS13/16. The January 2026
+update is effective from 1 January 2027.
+
+**Request.** Rates are fractions. `fix_years` is 2, 3, 5 or `"variable"`; `loan` is
+optional and defaults to price × `max_ltv`.
+```json
+{"rent_pcm": 800, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2,
+ "borrower": "basic_rate", "max_ltv": 0.75}
+```
+
+**Response (abridged):**
+```json
+{"stress_rate": 0.055, "required_icr": 1.25, "icr_actual_pct": 116.36, "passes": false,
+ "max_loan_ltv": 150000.0, "max_loan_icr": 139636.36, "max_loan": 139636.36,
+ "limited_by": "icr", "rent_needed_pcm": 859.38, "rules_version": "uk-btl-icr-v1"}
+```
+
+How the stress test works:
+- **Stress rate:** max(5.5%, pay rate + 2pp). Fixes of 5 years or more are tested at the pay rate.
+- **ICR basis:** tested interest-only, even for repayment mortgages.
+- **Required ICR:** 125% for basic-rate borrowers and limited companies, 145% for higher/additional-rate borrowers. 145% is lender practice and is configurable.
+- **Invalid input:** returns 422.
+
 ### POST /v1/tax/transaction
 UK transaction tax: SDLT (England & NI), LBTT + ADS (Scotland) or LTT (Wales).
 Rates come from `tax_rules/params/<year>.json`. Each table carries its `source_url`
