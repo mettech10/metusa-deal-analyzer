@@ -20,6 +20,10 @@ import io
 from html import escape
 from ai_gateway import ai_gateway
 from regulatory_context import REGULATORY_CONTEXT
+from projection import (
+    DEFAULT_CAPITAL_GROWTH_PCT, DEFAULT_COST_GROWTH_PCT, DEFAULT_RENT_GROWTH_PCT,
+    monthly_mortgage_payment, project_years,
+)
 from scoring.bands import band_from_total, score_colour_hex, verdict_from_score
 
 # Import Land Registry API
@@ -1794,45 +1798,50 @@ def calculate_deal_score(deal_type, gross_yield, net_yield, monthly_cashflow, ca
     # Ensure score is within 0-100
     return max(0, min(100, score))
 
-def generate_5_year_projection(annual_rent, net_annual_income, purchase_price, cash_invested, interest_rate, capital_growth_pct=4.0):
+def generate_5_year_projection(*, value0, annual_income, rent_linked_costs, other_costs,
+                               loan, annual_rate, term_years, mortgage_type,
+                               monthly_payment, rent_growth_pct, cost_growth_pct,
+                               capital_growth_pct, capital_invested, fixed_balance=None):
     """
-    Generate 5-year cash flow and equity projection.
-    capital_growth_pct: annual property appreciation (user-supplied or default 4%).
+    5-year projection from the request's own loan, rate, mortgage type, term
+    and growth rates (projection.py, same formulas as dealcheck-uk P1-07).
+
+    Returns the legacy keys (annual_rent, annual_net, cumulative_cashflow,
+    property_value, equity, total_return) plus loan_balance, annual_mortgage,
+    annual_costs and equity_net.
     """
-    projections = []
-    cumulative_cashflow = 0
+    rows = project_years(
+        value0=value0, annual_income=annual_income,
+        rent_linked_costs=rent_linked_costs, other_costs=other_costs,
+        loan=loan, annual_rate=annual_rate, term_years=term_years,
+        mortgage_type=mortgage_type, monthly_payment=monthly_payment,
+        fixed_balance=fixed_balance,
+        rent_growth_pct=rent_growth_pct, cost_growth_pct=cost_growth_pct,
+        capital_growth_pct=capital_growth_pct, capital_invested=capital_invested,
+    )
+    return [{
+        'year': r['year'],
+        'annual_rent': r['annualRent'],
+        'annual_net': r['annualCashFlow'],
+        'cumulative_cashflow': r['cumulativeCashFlow'],
+        'property_value': r['propertyValue'],
+        'equity': r['equity'],
+        'total_return': r['totalReturn'],
+        'loan_balance': r['loanBalance'],
+        'annual_mortgage': r['annualMortgage'],
+        'annual_costs': r['annualCosts'],
+        'equity_net': r['equityNet'],
+    } for r in rows]
 
-    rent_growth_rate   = 0.03  # 3% annual rent increase (fixed assumption)
-    capital_growth_rate = max(0.0, min(float(capital_growth_pct), 30.0)) / 100  # clamp 0-30%
 
-    current_rent = annual_rent
-    current_property_value = purchase_price
+def _float_or(value, default):
+    try:
+        if value is None or value == '':
+            return float(default)
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
 
-    for year in range(1, 6):
-        # Apply growth rates
-        current_rent = current_rent * (1 + rent_growth_rate)
-        current_property_value = current_property_value * (1 + capital_growth_rate)
-        
-        # Calculate annual figures (expenses grow with rent)
-        annual_net = current_rent * (net_annual_income / annual_rent) if annual_rent > 0 else 0
-        cumulative_cashflow += annual_net
-        
-        # Equity = Property value - loan (assuming 75% LTV maintained)
-        loan_balance = purchase_price * 0.75  # Simplified - assumes interest only
-        equity = current_property_value - loan_balance
-        total_return = cumulative_cashflow + equity - (purchase_price * 0.25)  # Less initial deposit
-        
-        projections.append({
-            'year': year,
-            'annual_rent': round(current_rent, 0),
-            'annual_net': round(annual_net, 0),
-            'cumulative_cashflow': round(cumulative_cashflow, 0),
-            'property_value': round(current_property_value, 0),
-            'equity': round(equity, 0),
-            'total_return': round(total_return, 0)
-        })
-    
-    return projections
 
 def flip_tax_label(tax_type, rate, liability):
     """One-line flip tax description for the AI prompt.
@@ -3013,6 +3022,11 @@ def analyze_deal(data):
     #   - bills                                → entered MONTHLY
     #   - maintenancePercent (optional)        → % of annual rent (overrides flat
     #                                            maintenance amount when > 0)
+    # Cost components used by the projection; set in the branch below.
+    management_costs = 0.0
+    void_costs = 0.0
+    maintenance_costs = 0.0
+    maintenance_pct = 0.0
     if deal_type != 'R2SA':
         annual_rent = monthly_rent * 12
         mgmt_fee_pct = float(data.get('managementFeePercent', 10)) / 100
@@ -3954,10 +3968,54 @@ def analyze_deal(data):
     score_band = band_from_total(deal_score)
 
     # Generate 5-year projection
-    capital_growth_pct = float(data.get('capitalGrowthRate', 4.0) or 4.0)
+    # Inputs come from the request; defaults only when a field is absent.
+    capital_growth_pct = max(0.0, min(_float_or(data.get('capitalGrowthRate'), DEFAULT_CAPITAL_GROWTH_PCT), 30.0))
+    _rent_growth = _float_or(data.get('annualRentIncrease'), DEFAULT_RENT_GROWTH_PCT)
+    _cost_growth = _float_or(data.get('annualCostGrowth'), DEFAULT_COST_GROWTH_PCT)
+    _mortgage_type = 'repayment' if data.get('mortgageType') == 'repayment' else 'interest-only'
+    _term_years = _float_or(data.get('mortgageTerm'), 25)
+    _proj_value0 = purchase_price
+    _proj_loan = loan_amount
+    _proj_rate = interest_rate
+    _proj_capital = cash_invested
+    if deal_type == 'BRR' and arv > 0 and brr_metrics:
+        # Project from the refinance: ARV, refinanced loan, refinance rate/term.
+        _proj_value0 = arv
+        _proj_loan = float(brr_metrics.get('refinance_amount', loan_amount) or 0)
+        _proj_rate = _float_or(data.get('refinanceRate'), interest_rate)
+        _term_years = _float_or(data.get('refinanceTermYears'), 25)
+        _proj_capital = float(brr_metrics.get('money_left_in', cash_invested) or 0)
+    # Year-1 income after voids; %-of-rent costs grow with rent, the rest
+    # (the remainder of Flask's own year-1 costs) with cost inflation.
+    _income_1 = annual_rent - void_costs
+    _rent_linked = management_costs + (maintenance_costs if maintenance_pct > 0 else 0.0)
+    _other_costs = max(0.0, _income_1 - net_annual_income - annual_mortgage - _rent_linked)
+    # Payment: the front end's figure when it sent one (authoritative, and
+    # already post-refinance for BRRRR); otherwise from the request's loan,
+    # rate, term and mortgage type.
+    if fe_metrics and fe_metrics.get('monthlyMortgagePayment') is not None:
+        _proj_payment = float(fe_metrics['monthlyMortgagePayment'])
+    else:
+        _proj_payment = monthly_mortgage_payment(_proj_loan, _proj_rate, _term_years, _mortgage_type)
+    _fixed_balance = None
+    if purchase_type == 'bridging-loan' and bridging_loan_details:
+        # A bridge with no refinance modelled: carry what is owed at exit.
+        _fixed_balance = float(bridging_loan_details.get('total_repayment', loan_amount) or 0)
     five_year_projection = generate_5_year_projection(
-        annual_rent, net_annual_income, purchase_price,
-        cash_invested, interest_rate, capital_growth_pct
+        value0=_proj_value0,
+        annual_income=_income_1,
+        rent_linked_costs=_rent_linked,
+        other_costs=_other_costs,
+        loan=_proj_loan,
+        annual_rate=_proj_rate,
+        term_years=_term_years,
+        mortgage_type=_mortgage_type,
+        monthly_payment=_proj_payment,
+        rent_growth_pct=_rent_growth,
+        cost_growth_pct=_cost_growth,
+        capital_growth_pct=capital_growth_pct,
+        capital_invested=_proj_capital,
+        fixed_balance=_fixed_balance,
     )
     
     # Get Article 4 info (AI-powered research as primary source)
@@ -4070,6 +4128,9 @@ def analyze_deal(data):
         monthly_rent=monthly_rent,
         monthly_mortgage=monthly_mortgage,
         purchase_price=purchase_price,
+        loan_amount=loan_amount,
+        mortgage_term_years=_term_years if deal_type != 'BRR' else _float_or(data.get('mortgageTerm'), 25),
+        mortgage_type=_mortgage_type,
         brr_metrics=brr_metrics,
         flip_metrics=flip_metrics,
         r2sa_metrics=r2sa_metrics,
@@ -4758,7 +4819,10 @@ def generate_risk_flags(deal_type: str, gross_yield: float, net_yield: float,
                         monthly_mortgage: float, purchase_price: float,
                         brr_metrics: dict = None, flip_metrics: dict = None,
                         r2sa_metrics: dict = None,
-                        article_4_active: bool = False) -> list:
+                        article_4_active: bool = False,
+                        loan_amount: float = None,
+                        mortgage_term_years: float = 25,
+                        mortgage_type: str = 'interest-only') -> list:
     """
     Generate colour-coded risk flag cards with severity levels.
     Each flag is a dict with:
@@ -4797,10 +4861,20 @@ def generate_risk_flags(deal_type: str, gross_yield: float, net_yield: float,
         })
 
     # ── 2. Interest Rate / Stress Test Risk ───────────────────────────────────
+    # Until the lender stress module (P2-03) lands: the user's ENTERED rate
+    # plus 3 percentage points, re-pricing the actual loan and mortgage type.
     stressed_rate = interest_rate + 3.0
     if monthly_mortgage > 0:
-        stressed_mortgage = monthly_mortgage * (stressed_rate / interest_rate) if interest_rate > 0 else monthly_mortgage * 1.5
-        stressed_cashflow = monthly_cashflow - (stressed_mortgage - monthly_mortgage)
+        if loan_amount and loan_amount > 0:
+            # Price both rates the same way so the difference is the rate rise only.
+            payment_now = monthly_mortgage_payment(
+                loan_amount, interest_rate, mortgage_term_years, mortgage_type)
+            payment_stressed = monthly_mortgage_payment(
+                loan_amount, stressed_rate, mortgage_term_years, mortgage_type)
+            stressed_cashflow = monthly_cashflow - (payment_stressed - payment_now)
+        else:
+            stressed_mortgage = monthly_mortgage * (stressed_rate / interest_rate) if interest_rate > 0 else monthly_mortgage * 1.5
+            stressed_cashflow = monthly_cashflow - (stressed_mortgage - monthly_mortgage)
     else:
         stressed_cashflow = monthly_cashflow
 
@@ -4812,7 +4886,7 @@ def generate_risk_flags(deal_type: str, gross_yield: float, net_yield: float,
             'color': 'red',
             'icon': 'trending-up',
             'description': (
-                f"At +3% stressed rate ({stressed_rate:.1f}%), monthly cashflow would fall to "
+                f"At your entered rate plus 3 percentage points ({stressed_rate:.1f}%), monthly cashflow would fall to "
                 f"£{stressed_cashflow:,.0f} — significantly negative. "
                 "This deal is highly sensitive to rising mortgage rates."
             ),
@@ -4826,7 +4900,7 @@ def generate_risk_flags(deal_type: str, gross_yield: float, net_yield: float,
             'color': 'amber',
             'icon': 'trending-up',
             'description': (
-                f"At +3% stressed rate ({stressed_rate:.1f}%), cashflow turns negative (£{stressed_cashflow:,.0f}/mo). "
+                f"At your entered rate plus 3 percentage points ({stressed_rate:.1f}%), cashflow turns negative (£{stressed_cashflow:,.0f}/mo). "
                 "Lenders typically stress-test at current rate +3%."
             ),
             'mitigation': 'Fix the mortgage rate for 2-5 years. Negotiate a higher rent or reduce purchase price to create headroom.',
