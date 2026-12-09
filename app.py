@@ -1659,65 +1659,23 @@ PDF_CONFIG = {
 
 def calculate_stamp_duty(price, second_property=True, first_time_buyer=False):
     """
-    Calculate UK Stamp Duty Land Tax (SDLT) for England & NI.
-    Rates effective from 1 April 2025 (mirrors lib/calculations.ts in dealcheck-uk).
+    England & NI SDLT — backwards-compatible wrapper over
+    ``tax_rules.calculate_transaction_tax`` (versioned params with sources).
 
-    Three buyer categories:
-    1. First-time buyer: 0% to £300k, 5% on £300k-£500k; relief lost above £500k
-       (falls back to standard residential bands above £500k — NO surcharge)
-    2. Standard buyer (primary residence, no surcharge): 0/2/5/10/12%
-    3. Additional property (investment/second home): standard + 5% surcharge
-
-    Apr-2025 changes from previous code:
-    - FTB relief reverted from the temporary £425k/£625k (Sep 2022 – Mar 2025)
-      back to the permanent £300k/£500k thresholds when the temporary cut
-      expired 31 March 2025.
-    - Standard residential 0% threshold reverted from £250k to £125k, and
-      the £125k–£250k @ 2% band was reinstated.
-    - Additional-property surcharge was already 5% (correct for Apr 2025).
+    second_property=True  → higher rates for additional dwellings (+5pp, £40k minimum)
+    first_time_buyer=True → FTB relief (0% to £300k, 5% to £500k; none above £500k)
+    otherwise             → standard residential rates
+    Use the module directly for company, non-resident, Scotland (LBTT + ADS)
+    and Wales (LTT).
     """
-    if price < 40000:
-        return 0
-    if first_time_buyer:
-        # First-time buyer relief (England/NI, Apr-2025+)
-        # 0% up to £300,000
-        # 5% on £300,001 to £500,000
-        # Above £500,000: relief does not apply — fall through to standard rates (NO surcharge)
-        if price <= 300000:
-            return 0
-        elif price <= 500000:
-            return (price - 300000) * 0.05
-        # else: FTB relief lost above £500k — fall through to standard residential
-    if first_time_buyer or not second_property:
-        # Standard residential rates (primary residence, no surcharge)
-        # Also used for FTB above £625k (relief lost).
-        # 0% to £125k, 2% to £250k, 5% to £925k, 10% to £1.5m, 12% above.
-        if price <= 125000:
-            return 0
-        elif price <= 250000:
-            return (price - 125000) * 0.02
-        elif price <= 925000:
-            return 2500 + ((price - 250000) * 0.05)
-        elif price <= 1500000:
-            return 36250 + ((price - 925000) * 0.10)
-        else:
-            return 93750 + ((price - 1500000) * 0.12)
-    # Additional property / investment rates (standard + 5% surcharge)
-    # £0-£125k:    0% + 5% =  5%
-    # £125k-£250k: 2% + 5% =  7%
-    # £250k-£925k: 5% + 5% = 10%
-    # £925k-£1.5m: 10% + 5% = 15%
-    # Above £1.5m: 12% + 5% = 17%
-    if price <= 125000:
-        return price * 0.05
-    elif price <= 250000:
-        return (125000 * 0.05) + ((price - 125000) * 0.07)
-    elif price <= 925000:
-        return (125000 * 0.05) + (125000 * 0.07) + ((price - 250000) * 0.10)
-    elif price <= 1500000:
-        return (125000 * 0.05) + (125000 * 0.07) + (675000 * 0.10) + ((price - 925000) * 0.15)
-    else:
-        return (125000 * 0.05) + (125000 * 0.07) + (675000 * 0.10) + (575000 * 0.15) + ((price - 1500000) * 0.17)
+    from tax_rules import calculate_transaction_tax
+
+    buyer = {
+        "type": "individual",
+        "first_time_buyer": bool(first_time_buyer),
+        "additional_dwelling": bool(second_property) and not first_time_buyer,
+    }
+    return calculate_transaction_tax(price, "england", buyer)["tax"]
 
 def calculate_deal_score(deal_type, gross_yield, net_yield, monthly_cashflow, cash_on_cash, risk_level, brr_metrics=None, flip_metrics=None):
     """
@@ -5616,6 +5574,15 @@ def pdf_upload():
 def health_check():
     """Health check endpoint — kept public for uptime monitoring, returns minimal info only."""
     return jsonify({'status': 'ok'})
+
+
+@app.route('/v1/tax/transaction', methods=['POST'])
+@limiter.limit("60 per minute")
+def v1_tax_transaction():
+    """SDLT / LBTT + ADS / LTT for a price, nation (or postcode) and buyer profile."""
+    from tax_rules.api import handle_transaction
+
+    return handle_transaction()
 
 
 @app.route('/v1/licensing/check', methods=['POST'])

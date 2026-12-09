@@ -230,6 +230,53 @@ docker run -d -p 5000:5000 --name deal-analyzer metusa-deal-analyzer
 
 ## 📝 API Documentation
 
+### POST /v1/tax/transaction
+UK transaction tax: SDLT (England & NI), LBTT + ADS (Scotland) or LTT (Wales).
+Rates come from `tax_rules/params/<year>.json`. Each table carries its `source_url`
+and `effective_from`, and every response echoes `rules_version`. Golden vectors
+live in `tests/fixtures/tax_golden.json`, shared with the dealcheck-uk mirror.
+
+**Request.** Send `nation` (`england` | `scotland` | `wales`) or `postcode`, which
+is resolved via postcodes.io `country`. `as_of` is optional (YYYY-MM-DD).
+```json
+{
+  "price": 215000,
+  "postcode": "EH1 1AA",
+  "buyer": {
+    "type": "individual",
+    "uk_resident": true,
+    "first_time_buyer": false,
+    "additional_dwelling": true,
+    "property_use": "residential",
+    "company_relief_from_17pc": true
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "tax": 18600.0,
+  "tax_name": "LBTT + ADS",
+  "nation": "scotland",
+  "nation_source": "postcode",
+  "effective_rate": 8.65,
+  "breakdown": [
+    {"band": "LBTT £0–£145,000", "rate": 0.0, "amount": 0.0},
+    {"band": "LBTT £145,001–£250,000", "rate": 0.02, "amount": 1400.0},
+    {"band": "ADS 8% of £215,000", "rate": 0.08, "amount": 17200.0}
+  ],
+  "rules_version": "uk-transaction-tax-2026-27-v1",
+  "notes": [],
+  "sources": ["https://revenue.scot/..."]
+}
+```
+
+How the response handles edge cases:
+- **Unresolved postcode.** If the nation can't be resolved, the response defaults to England, sets `nation_source: "default"` and adds a note.
+- **Non-residential.** Non-residential and mixed use are only modelled for England.
+- **`calculate_stamp_duty()`.** This is a thin wrapper over the same module.
+
 ### POST /extract-url
 Extract property details from a listing URL (Rightmove, Zoopla, OnTheMarket).
 
