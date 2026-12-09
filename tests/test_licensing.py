@@ -5,7 +5,7 @@ No live HTTP: postcodes.io and planning.data.gov.uk are stubbed.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -15,7 +15,12 @@ from licensing.article4 import classify_hmo_relevance, ingest_article4_for_point
 from licensing.engine import run_licensing_check
 from licensing.geo import GeoError, normalise_postcode
 from licensing.mandatory import england_mandatory_and_sui_generis_flags
-from licensing.models import DISCLAIMER_VERSION, SCHEME_STALE_AFTER_DAYS_COVERED, SCHEME_STALE_AFTER_DAYS_PRIORITY
+from licensing.models import (
+    DISCLAIMER_VERSION,
+    SCHEME_STALE_AFTER_DAYS_COVERED,
+    SCHEME_STALE_AFTER_DAYS_PRIORITY,
+    parse_iso,
+)
 from licensing.schemes import _flag_for_scheme, load_priority_schemes, match_schemes, schemes_meta
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,18 +30,34 @@ ROOT = Path(__file__).resolve().parent.parent
 # as it was checked, not whatever day CI happens to run on.
 FIXED_NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
+# Licensing modules whose utcnow() the tests pin. Each imports it by name.
+_CLOCK_MODULES = ("models", "schemes", "engine", "article4", "geo", "article4_register")
 
-@pytest.fixture(autouse=True)
-def _pinned_clock(monkeypatch):
+
+def _set_clock(monkeypatch, when: datetime) -> None:
     import importlib
 
-    for name in ("models", "schemes", "engine", "article4", "geo", "article4_register"):
+    for name in _CLOCK_MODULES:
         try:
             mod = importlib.import_module(f"licensing.{name}")
         except ImportError:
             continue
         if hasattr(mod, "utcnow"):
-            monkeypatch.setattr(mod, "utcnow", lambda: FIXED_NOW)
+            monkeypatch.setattr(mod, "utcnow", lambda: when)
+
+
+@pytest.fixture(autouse=True)
+def _pinned_clock(monkeypatch):
+    _set_clock(monkeypatch, FIXED_NOW)
+
+
+def test_clock_fixture_covers_every_module_that_reads_the_clock():
+    readers = {
+        path.stem
+        for path in (ROOT / "licensing").glob("*.py")
+        if "utcnow(" in path.read_text() or "datetime.now(" in path.read_text()
+    }
+    assert readers <= set(_CLOCK_MODULES), f"add to _CLOCK_MODULES: {readers - set(_CLOCK_MODULES)}"
 
 M14_POSTCODES_IO = {
     "status": 200,
@@ -603,6 +624,23 @@ def test_engine_liverpool_citywide_selective_fee_hook():
     fee = next(h for h in sel["analyse_hooks"] if h["id"] == "cost.selective_licence_fee")
     assert fee["fee"]["known"] is True
     assert fee["fee"]["min_gbp"] == 400
+
+
+def test_engine_seed_past_check_window_downgrades_to_soft_warning(monkeypatch):
+    # What the live app shows once the seed's last_verified_at is over 30 days old.
+    load_priority_schemes.cache_clear()
+    verified = parse_iso(match_schemes(la_code="E08000012", la_name="Liverpool")[0].last_verified_at)
+    _set_clock(monkeypatch, verified + timedelta(days=SCHEME_STALE_AFTER_DAYS_PRIORITY + 1))
+    result = run_licensing_check(
+        {"postcode": "L1 8JQ", "occupants": 3, "households": 2, "intended_use": "btl"},
+        geo_fetcher=_geo_stub(L1_POSTCODES_IO),
+        article4_fetcher=_a4_stub(EMPTY_ARTICLE4),
+    )
+    sel = next(f for f in result["flags"] if f["id"] == "selective_licence")
+    assert sel["applies"] == "yes"
+    assert sel["freshness"]["stale"] is True
+    assert sel["severity"] == "soft_warning"
+    assert "selective_licence" in result["freshness"]["stale_components"]
 
 
 def test_engine_scotland_is_out_of_scope():
