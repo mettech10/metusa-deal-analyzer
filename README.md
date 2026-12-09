@@ -230,6 +230,78 @@ docker run -d -p 5000:5000 --name deal-analyzer metusa-deal-analyzer
 
 ## 📝 API Documentation
 
+### POST /v1/lending/icr
+Buy-to-let lender stress test, the interest coverage ratio (ICR). Thresholds live in
+`lending/params.json` per lender profile, sourced from PRA SS13/16. The January 2026
+update is effective from 1 January 2027.
+
+**Request.** Rates are fractions. `fix_years` is 2, 3, 5 or `"variable"`; `loan` is
+optional and defaults to price × `max_ltv`.
+```json
+{"rent_pcm": 800, "purchase_price_or_value": 200000, "pay_rate": 0.035, "fix_years": 2,
+ "borrower": "basic_rate", "max_ltv": 0.75}
+```
+
+**Response (abridged):**
+```json
+{"stress_rate": 0.055, "required_icr": 1.25, "icr_actual_pct": 116.36, "passes": false,
+ "max_loan_ltv": 150000.0, "max_loan_icr": 139636.36, "max_loan": 139636.36,
+ "limited_by": "icr", "rent_needed_pcm": 859.38, "rules_version": "uk-btl-icr-v1"}
+```
+
+How the stress test works:
+- **Stress rate:** max(5.5%, pay rate + 2pp). Fixes of 5 years or more are tested at the pay rate.
+- **ICR basis:** tested interest-only, even for repayment mortgages.
+- **Required ICR:** 125% for basic-rate borrowers and limited companies, 145% for higher/additional-rate borrowers. 145% is lender practice and is configurable.
+- **Invalid input:** returns 422.
+
+### POST /v1/tax/transaction
+UK transaction tax: SDLT (England & NI), LBTT + ADS (Scotland) or LTT (Wales).
+Rates come from `tax_rules/params/<year>.json`. Each table carries its `source_url`
+and `effective_from`, and every response echoes `rules_version`. Golden vectors
+live in `tests/fixtures/tax_golden.json`, shared with the dealcheck-uk mirror.
+
+**Request.** Send `nation` (`england` | `scotland` | `wales`) or `postcode`, which
+is resolved via postcodes.io `country`. `as_of` is optional (YYYY-MM-DD).
+```json
+{
+  "price": 215000,
+  "postcode": "EH1 1AA",
+  "buyer": {
+    "type": "individual",
+    "uk_resident": true,
+    "first_time_buyer": false,
+    "additional_dwelling": true,
+    "property_use": "residential",
+    "company_relief_from_17pc": true
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "tax": 18600.0,
+  "tax_name": "LBTT + ADS",
+  "nation": "scotland",
+  "nation_source": "postcode",
+  "effective_rate": 8.65,
+  "breakdown": [
+    {"band": "LBTT £0–£145,000", "rate": 0.0, "amount": 0.0},
+    {"band": "LBTT £145,001–£250,000", "rate": 0.02, "amount": 1400.0},
+    {"band": "ADS 8% of £215,000", "rate": 0.08, "amount": 17200.0}
+  ],
+  "rules_version": "uk-transaction-tax-2026-27-v1",
+  "notes": [],
+  "sources": ["https://revenue.scot/..."]
+}
+```
+
+How the response handles edge cases:
+- **Unresolved postcode.** If the nation can't be resolved, the response defaults to England, sets `nation_source: "default"` and adds a note.
+- **Non-residential.** Non-residential and mixed use are only modelled for England.
+- **`calculate_stamp_duty()`.** This is a thin wrapper over the same module.
+
 ### POST /extract-url
 Extract property details from a listing URL (Rightmove, Zoopla, OnTheMarket).
 

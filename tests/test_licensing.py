@@ -25,37 +25,35 @@ from licensing.schemes import _flag_for_scheme, load_priority_schemes, match_sch
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The checker reads the clock to decide whether a seed row is past its
-# re-check window (30 days for priority councils). Pin it so these tests
-# don't start failing as the calendar moves on. 1 Oct 2026 is inside the
-# window for every seed row (last verified 14 and 28 Sep 2026). Tests that
-# need a stale row use an old date or move the clock with `licensing_clock`.
-FROZEN_NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+# The curated seed was checked on 2026-09-14/28 and has dated facts (ward
+# start dates, freshness SLOs). Pin the clock so these tests describe the data
+# as it was checked, not whatever day CI happens to run on.
+FIXED_NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
-# Every licensing module that calls utcnow(). Each imported it by name, so
-# each needs patching.
-_CLOCK_MODULES = (
-    "licensing.models",
-    "licensing.engine",
-    "licensing.schemes",
-    "licensing.geo",
-    "licensing.article4",
-)
+# Licensing modules whose utcnow() the tests pin. Each imports it by name.
+_CLOCK_MODULES = ("models", "schemes", "engine", "article4", "geo", "article4_register")
+
+
+def _set_clock(monkeypatch, when: datetime) -> None:
+    import importlib
+
+    for name in _CLOCK_MODULES:
+        try:
+            mod = importlib.import_module(f"licensing.{name}")
+        except ImportError:
+            continue
+        if hasattr(mod, "utcnow"):
+            monkeypatch.setattr(mod, "utcnow", lambda: when)
 
 
 @pytest.fixture(autouse=True)
-def licensing_clock(monkeypatch):
-    def set_clock(when: datetime) -> None:
-        for module in _CLOCK_MODULES:
-            monkeypatch.setattr(f"{module}.utcnow", lambda: when)
-
-    set_clock(FROZEN_NOW)
-    return set_clock
+def _pinned_clock(monkeypatch):
+    _set_clock(monkeypatch, FIXED_NOW)
 
 
 def test_clock_fixture_covers_every_module_that_reads_the_clock():
     readers = {
-        f"licensing.{path.stem}"
+        path.stem
         for path in (ROOT / "licensing").glob("*.py")
         if "utcnow(" in path.read_text() or "datetime.now(" in path.read_text()
     }
@@ -503,7 +501,9 @@ def test_engine_conversion_from_c3_false_is_not_a_blocker():
 
 
 def _register(status="active", districts=("M14",), verified_at=None, verified=True):
-    stamp = verified_at or (FROZEN_NOW - timedelta(days=10)).isoformat()
+    from datetime import timedelta
+
+    stamp = verified_at or (FIXED_NOW - timedelta(days=10)).isoformat()
 
     def lookup(postcode, la_code):
         from licensing.article4_register import lookup_verified_article4
@@ -626,11 +626,11 @@ def test_engine_liverpool_citywide_selective_fee_hook():
     assert fee["fee"]["min_gbp"] == 400
 
 
-def test_engine_seed_past_check_window_downgrades_to_soft_warning(licensing_clock):
+def test_engine_seed_past_check_window_downgrades_to_soft_warning(monkeypatch):
     # What the live app shows once the seed's last_verified_at is over 30 days old.
     load_priority_schemes.cache_clear()
     verified = parse_iso(match_schemes(la_code="E08000012", la_name="Liverpool")[0].last_verified_at)
-    licensing_clock(verified + timedelta(days=SCHEME_STALE_AFTER_DAYS_PRIORITY + 1))
+    _set_clock(monkeypatch, verified + timedelta(days=SCHEME_STALE_AFTER_DAYS_PRIORITY + 1))
     result = run_licensing_check(
         {"postcode": "L1 8JQ", "occupants": 3, "households": 2, "intended_use": "btl"},
         geo_fetcher=_geo_stub(L1_POSTCODES_IO),
