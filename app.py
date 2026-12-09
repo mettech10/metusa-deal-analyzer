@@ -1876,6 +1876,22 @@ def generate_5_year_projection(annual_rent, net_annual_income, purchase_price, c
     
     return projections
 
+def flip_tax_label(tax_type, rate, liability):
+    """One-line flip tax description for the AI prompt.
+
+    tax_type comes from the front end (flipComputed.taxType): 'ct'
+    (limited company), 'income' (individual, trading basis: Income Tax +
+    Class 4 NIC) or 'cgt' (individual, one-off investment).
+    """
+    r = float(rate or 0)
+    amount = int(float(liability or 0))
+    if tax_type == 'ct':
+        return f"Corporation Tax @ {r:.0f}% = £{amount:,}"
+    if tax_type == 'income':
+        return f"Income Tax + Class 4 NIC (trading basis) @ {r:.0f}% combined = £{amount:,}"
+    return f"Capital Gains Tax @ {r:.0f}% = £{amount:,}"
+
+
 def get_score_label(score):
     """Band label for a 0-100 score (scoring/bands.py)."""
     return band_from_total(score)["label"]
@@ -6746,11 +6762,7 @@ BRR STRATEGY METRICS:
             _ref  = flip.get('refurbTotal',         flip.get('refurb_cost', 0))
             _mo   = flip.get('holdingMonths',       flip.get('holding_months', 6))
             _arv  = flip.get('arv', 0)
-            _tax_label = (
-                f"Corporation Tax @ {float(_tr or 0):.0f}% = £{int(float(_tl or 0)):,}"
-                if _tt == 'ct'
-                else f"Capital Gains Tax @ {float(_tr or 0):.0f}% = £{int(float(_tl or 0)):,}"
-            )
+            _tax_label = flip_tax_label(_tt, _tr, _tl)
             _s70_str = "PASS" if _s70 else "FAIL"
             _x70_str = "PASS" if _x70 else "FAIL"
             strategy_context = f"""
